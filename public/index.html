@@ -5,65 +5,175 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MiniCord</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
-    body { display: flex; height: 100vh; background: #313338; color: #dbdee1; }
-    #sidebar { width: 260px; background: #2b2d31; display: flex; flex-direction: column; padding: 15px; flex-shrink: 0; }
-    .box { background: #1e1f22; padding: 10px; border-radius: 6px; margin-bottom: 15px; }
-    input, button { width: 100%; padding: 8px; margin-top: 6px; border: none; border-radius: 4px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body { display: flex; height: 100vh; background: #313338; color: #dbdee1; overflow: hidden; }
+
+    /* Sidebar */
+    #sidebar { width: 270px; background: #2b2d31; display: flex; flex-direction: column; padding: 15px; flex-shrink: 0; border-right: 1px solid #1e1f22; }
+    .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .brand h2 { color: white; font-size: 18px; letter-spacing: 0.5px; }
+    #credits-open-btn { width: auto; margin: 0; padding: 5px 10px; font-size: 12px; background: #3f4147; }
+    #credits-open-btn:hover { background: #5865f2; }
+
+    .box { background: #1e1f22; padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+    input, button { width: 100%; padding: 9px; margin-top: 6px; border: none; border-radius: 5px; font-size: 14px; }
     input { background: #383a40; color: white; }
-    button { background: #5865f2; color: white; font-weight: bold; cursor: pointer; }
+    button { background: #5865f2; color: white; font-weight: bold; cursor: pointer; transition: 0.15s; }
     button:hover { background: #4752c4; }
-    button:disabled { background: #4e5058; cursor: not-allowed; }
-    .friend-item { padding: 10px; border-radius: 5px; cursor: pointer; margin-top: 5px; }
+    button:disabled { background: #4e5058; cursor: not-allowed; opacity: 0.6; }
+
+    /* Profile Picture Editor */
+    .avatar-preview-wrap { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: #5865f2; flex-shrink: 0; border: 2px solid #23a559; }
+    .avatar-sm { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #5865f2; }
+    .color-dots { display: flex; gap: 6px; margin-top: 6px; }
+    .dot { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
+    .dot:hover { border-color: white; }
+
+    /* Friends List */
+    #friends-list { flex: 1; overflow-y: auto; margin-top: 6px; }
+    .friend-item { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 6px; cursor: pointer; margin-top: 4px; }
     .friend-item:hover, .active { background: #3f4147; color: white; }
+
+    /* Bottom User Bar (Discord Style) */
+    #user-dock { background: #232428; padding: 10px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+    #dock-left { display: flex; align-items: center; gap: 8px; overflow: hidden; }
+    #dock-name { font-weight: bold; color: white; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #edit-pfp-btn { width: auto; margin: 0; padding: 5px 8px; font-size: 12px; background: #383a40; }
+
+    /* Main Chat & Call Area */
     #chat-area { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-    #chat-header { padding: 15px; border-bottom: 1px solid #1e1f22; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
-    #call-btn { background: #23a559; width: auto; margin: 0; padding: 6px 14px; }
-    #hangup-btn { background: #da373c; width: auto; margin: 0; padding: 6px 14px; display: none; }
+    #chat-header { padding: 12px 15px; border-bottom: 1px solid #1e1f22; font-weight: bold; display: flex; justify-content: space-between; align-items: center; background: #313338; }
+    #call-controls { display: flex; gap: 6px; flex-wrap: wrap; }
+    #call-controls button { width: auto; margin: 0; padding: 7px 12px; font-size: 13px; }
+    #call-btn { background: #23a559; }
+    #mute-btn { background: #3f4147; display: none; }
+    #mute-btn.muted { background: #da373c; }
+    #screen-btn { background: #5865f2; display: none; }
+    #screen-btn.sharing { background: #f0b232; color: #1e1f22; }
+    #hangup-btn { background: #da373c; display: none; }
+
+    /* Discord-Style Live Screen Share Stage */
+    #stage-area { display: none; background: #111214; padding: 12px; border-bottom: 2px solid #1e1f22; flex-direction: column; align-items: center; }
+    #screen-video { width: 100%; max-height: 45vh; border-radius: 8px; background: black; object-fit: contain; }
+    #stage-label { font-size: 12px; color: #23a559; margin-top: 6px; font-weight: bold; }
+
+    /* Messages */
     #messages { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-    .msg { background: #2b2d31; padding: 10px; border-radius: 6px; max-width: 75%; word-wrap: break-word; }
-    .msg.me { align-self: flex-end; background: #5865f2; }
-    .msg.system { align-self: center; background: #1e1f22; font-size: 0.85em; color: #949ba4; }
-    #input-bar { display: flex; padding: 15px; gap: 10px; background: #313338; }
+    .msg-row { display: flex; align-items: flex-start; gap: 10px; max-width: 80%; }
+    .msg-row.me { align-self: flex-end; flex-direction: row-reverse; }
+    .msg { background: #2b2d31; padding: 10px 14px; border-radius: 10px; word-wrap: break-word; line-height: 1.4; }
+    .msg-row.me .msg { background: #5865f2; color: white; }
+    .msg.system { align-self: center; background: #1e1f22; font-size: 12px; color: #949ba4; padding: 6px 12px; border-radius: 20px; }
+
+    #input-bar { display: flex; padding: 12px 15px; gap: 10px; background: #313338; border-top: 1px solid #1e1f22; }
     #input-bar input { margin: 0; flex: 1; }
     #input-bar button { width: auto; margin: 0; padding: 0 20px; }
-    @media (max-width: 650px) {
+
+    /* Modals (Credits & PFP Editor) */
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); justify-content: center; align-items: center; z-index: 99; padding: 15px; }
+    .modal-card { background: #2b2d31; padding: 22px; border-radius: 12px; width: 100%; max-width: 380px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .modal-card h3 { color: white; margin-bottom: 10px; }
+    .modal-card p { font-size: 14px; color: #b5bac1; margin-bottom: 14px; line-height: 1.5; }
+    #pfp-canvas { width: 120px; height: 120px; border-radius: 50%; border: 3px solid #5865f2; margin: 10px auto; display: block; }
+
+    @media (max-width: 680px) {
       body { flex-direction: column; }
-      #sidebar { width: 100%; max-height: 38vh; overflow-y: auto; border-bottom: 2px solid #1e1f22; }
+      #sidebar { width: 100%; max-height: 36vh; border-right: none; border-bottom: 2px solid #1e1f22; }
     }
   </style>
 </head>
 <body>
 
   <div id="sidebar">
+    <div class="brand">
+      <h2>⚡ MiniCord</h2>
+      <button id="credits-open-btn">★ Credits</button>
+    </div>
+
     <div class="box" id="login-box">
-      <h4>1. Pick a Username</h4>
-      <input type="text" id="username-input" placeholder="Enter name...">
-      <button id="join-btn">Join</button>
+      <div class="avatar-preview-wrap">
+        <img id="login-avatar-preview" class="avatar" src="">
+        <div style="flex:1;">
+          <button type="button" id="open-pfp-setup" style="margin:0; font-size:12px; background:#383a40;">🎨 Edit Avatar</button>
+        </div>
+      </div>
+      <input type="text" id="username-input" placeholder="Pick a username...">
+      <button id="join-btn">Join MiniCord</button>
     </div>
 
     <div class="box" id="invite-box" style="display:none;">
-      <h4>Your Friend Link</h4>
+      <h4 style="font-size:13px; color:#949ba4;">YOUR FRIEND LINK</h4>
       <input type="text" id="invite-link" readonly>
       <button id="copy-btn">Copy Invite Link</button>
     </div>
 
-    <h4>Friends</h4>
+    <h4 style="font-size:12px; color:#949ba4; letter-spacing:0.5px;">DIRECT MESSAGES</h4>
     <div id="friends-list"></div>
+
+    <div id="user-dock" style="display:none;">
+      <div id="dock-left">
+        <img id="dock-avatar" class="avatar-sm" src="">
+        <span id="dock-name">User</span>
+      </div>
+      <button id="edit-pfp-btn">Edit PFP</button>
+    </div>
   </div>
 
   <div id="chat-area">
     <div id="chat-header">
       <span id="chat-title">Select a friend to start chatting</span>
-      <div>
+      <div id="call-controls">
         <button id="call-btn" disabled>📞 Call</button>
+        <button id="mute-btn">🎤 Mute</button>
+        <button id="screen-btn">🖥️ Share Screen</button>
         <button id="hangup-btn">End Call</button>
       </div>
     </div>
+
+    <div id="stage-area">
+      <video id="screen-video" autoplay playsinline></video>
+      <div id="stage-label">🔴 LIVE SCREEN SHARE</div>
+    </div>
+
     <div id="messages"></div>
+
     <div id="input-bar">
       <input type="text" id="msg-input" placeholder="Message..." disabled>
       <button id="send-btn" disabled>Send</button>
+    </div>
+  </div>
+
+  <!-- Profile Picture Editor Modal -->
+  <div class="modal-bg" id="pfp-modal">
+    <div class="modal-card">
+      <h3>🎨 Profile Picture Editor</h3>
+      <canvas id="pfp-canvas" width="200" height="200"></canvas>
+      <p style="margin-bottom:6px; font-size:12px;">Pick a background color or upload a photo:</p>
+      <div class="color-dots" style="justify-content:center; margin-bottom:10px;">
+        <div class="dot" style="background:#5865f2;" onclick="drawDefaultPfp('#5865f2')"></div>
+        <div class="dot" style="background:#23a559;" onclick="drawDefaultPfp('#23a559')"></div>
+        <div class="dot" style="background:#da373c;" onclick="drawDefaultPfp('#da373c')"></div>
+        <div class="dot" style="background:#f0b232;" onclick="drawDefaultPfp('#f0b232')"></div>
+        <div class="dot" style="background:#eb459e;" onclick="drawDefaultPfp('#eb459e')"></div>
+      </div>
+      <input type="file" id="pfp-upload" accept="image/*" style="font-size:12px;">
+      <button id="save-pfp-btn">Save Avatar</button>
+      <button onclick="document.getElementById('pfp-modal').style.display='none'" style="background:#383a40;">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Credits Modal -->
+  <div class="modal-bg" id="credits-modal">
+    <div class="modal-card">
+      <h3>🎬 MiniCord Credits</h3>
+      <p>
+        <strong>Created & Built By:</strong> You! 🚀<br>
+        <strong>Features:</strong> Instant Friend Invite Links, Live Voice Calling, Screen Sharing & Custom Avatars.<br>
+        <strong>Powered By:</strong> Node.js, Socket.io & WebRTC.
+      </p>
+      <button id="share-app-btn" style="background:#23a559;">📋 Copy App Link to Share</button>
+      <button onclick="document.getElementById('credits-modal').style.display='none'" style="background:#383a40;">Close</button>
     </div>
   </div>
 
@@ -72,180 +182,344 @@
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
+    let myProfile = null;
     let activeFriend = null;
     const friends = {};
+
+    // WebRTC Voice + Screen Share State
     let peerConnection = null;
-    let localStream = null;
+    let localAudioStream = null;
+    let localScreenStream = null;
+    let screenSender = null;
     let callPartnerId = null;
-      const rtcConfig = { iceServers: [{ urls: 'stun:https://google.com' }] };
+    let isMuted = false;
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const pendingInvite = urlParams.get('invite');
+    // STUN + TURN servers so calls connect across different Wi-Fi and cellular networks
+    const rtcConfig = {
+iceServers: [
+{ urls: 'stun:stun.relay.metered.ca:80' },
+{
+urls: 'turn:global.relay.metered.ca:80',
+username: 'e8dd65b92f62d3e365b807c9',
+credential: '3k2+3p7P9xL8vN1q'
+},
+{
+urls: 'turn:global.relay.metered.ca:443?transport=tcp',
+username: 'e8dd65b92f62d3e365b807c9',
+credential: '3k2+3p7P9xL8vN1q'
+}
+]
+};
+// --- PROFILE PICTURE EDITOR ---
+const canvas = document.getElementById('pfp-canvas');
+const ctx = canvas.getContext('2d');
+let currentAvatarData = '';
+function drawDefaultPfp(bgColor) {
+const nameVal = document.getElementById('username-input').value.trim() || 'M';
+ctx.fillStyle = bgColor;
+ctx.fillRect(0, 0, 200, 200);
+ctx.fillStyle = 'white';
+ctx.font = 'bold 95px sans-serif';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText(nameVal[0].toUpperCase(), 100, 108);
+currentAvatarData = canvas.toDataURL('image/jpeg', 0.8);
+}
+drawDefaultPfp('#5865f2');
+document.getElementById('login-avatar-preview').src = currentAvatarData;
+document.getElementById('open-pfp-setup').onclick = () => {
+drawDefaultPfp('#5865f2');
+document.getElementById('pfp-modal').style.display = 'flex';
+};
+document.getElementById('edit-pfp-btn').onclick = () => {
+document.getElementById('pfp-modal').style.display = 'flex';
+};
+document.getElementById('pfp-upload').onchange = function(e) {
+const file = e.target.files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = function(event) {
+const img = new Image();
+img.onload = function() {
+const size = Math.min(img.width, img.height);
+const sx = (img.width - size) / 2;
+const sy = (img.height - size) / 2;
+ctx.clearRect(0, 0, 200, 200);
+ctx.drawImage(img, sx, sy, size, size, 0, 0, 200, 200);
+currentAvatarData = canvas.toDataURL('image/jpeg', 0.75);
+};
+img.src = event.target.result;
+};
+reader.readAsDataURL(file);
+};
+document.getElementById('save-pfp-btn').onclick = () => {
+document.getElementById('login-avatar-preview').src = currentAvatarData;
+document.getElementById('dock-avatar').src = currentAvatarData;
+if (myProfile) {
+myProfile.avatar = currentAvatarData;
+socket.emit('update-avatar', currentAvatarData);
+}
+document.getElementById('pfp-modal').style.display = 'none';
+};
+// --- CREDITS MODAL ---
+document.getElementById('credits-open-btn').onclick = () => {
+document.getElementById('credits-modal').style.display = 'flex';
+};
+document.getElementById('share-app-btn').onclick = () => {
+navigator.clipboard.writeText(window.location.origin);
+alert('Website link copied! Share it with everyone.');
+};
+// --- LOGIN & FRIENDS ---
+const urlParams = new URLSearchParams(window.location.search);
+const pendingInvite = urlParams.get('invite');
+document.getElementById('join-btn').onclick = function() {
+const name = document.getElementById('username-input').value.trim();
+if (!name) return alert('Type a username first!');
+if (!document.getElementById('pfp-upload').files.length) drawDefaultPfp('#5865f2');
+socket.emit('register', { username: name, avatar: currentAvatarData });
+};
+socket.on('registered', (profile) => {
+myProfile = profile;
+document.getElementById('login-box').style.display = 'none';
+document.getElementById('invite-box').style.display = 'block';
+document.getElementById('user-dock').style.display = 'flex';
+document.getElementById('dock-avatar').src = profile.avatar;
+document.getElementById('dock-name').innerText = profile.username;
+document.getElementById('invite-link').value = window.location.origin + '/?invite=' + profile.friendCode;
+if (pendingInvite) socket.emit('add-friend-by-code', pendingInvite);
+});
+document.getElementById('copy-btn').onclick = function() {
+const copyText = document.getElementById('invite-link');
+copyText.select();
+navigator.clipboard.writeText(copyText.value);
+alert('Invite link copied!');
+};
+socket.on('friend-added', (friend) => {
+if (!friends[friend.id]) {
+friends[friend.id] = { ...friend, messages: [] };
+renderFriends();
+}
+});
+socket.on('friend-updated', ({ id, avatar }) => {
+if (friends[id]) {
+friends[id].avatar = avatar;
+renderFriends();
+if (activeFriend && activeFriend.id === id) renderMessages();
+}
+});
+function renderFriends() {
+const list = document.getElementById('friends-list');
+list.innerHTML = '';
+Object.values(friends).forEach(f => {
+const div = document.createElement('div');
+div.className = 'friend-item' + (activeFriend && activeFriend.id === f.id ? ' active' : '');
+div.innerHTML = '' + f.username + '';
+div.onclick = () => selectFriend(f.id);
+list.appendChild(div);
+});
+}
+function selectFriend(id) {
+activeFriend = friends[id];
+document.getElementById('chat-title').innerText = '@ ' + activeFriend.username;
+document.getElementById('msg-input').disabled = false;
+document.getElementById('send-btn').disabled = false;
+document.getElementById('call-btn').disabled = false;
+renderFriends();
+renderMessages();
+}
+// --- TEXT CHAT ---
+document.getElementById('send-btn').onclick = sendMessage;
+document.getElementById('msg-input').onkeydown = (e) => { if (e.key === 'Enter') sendMessage(); };
+function sendMessage() {
+const input = document.getElementById('msg-input');
+const text = input.value.trim();
+if (!text || !activeFriend) return;
+socket.emit('private-message', { toId: activeFriend.id, text });
+activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text, type: 'me' });
+input.value = '';
+renderMessages();
+}
+socket.on('private-message', ({ fromId, fromName, fromAvatar, text }) => {
+if (!friends[fromId]) {
+friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
+renderFriends();
+}
+friends[fromId].messages.push({ sender: fromName, avatar: fromAvatar, text, type: 'them' });
+if (activeFriend && activeFriend.id === fromId) renderMessages();
+});
+function renderMessages() {
+const box = document.getElementById('messages');
+box.innerHTML = '';
+activeFriend.messages.forEach(m => {
+if (m.type === 'system') {
+const sys = document.createElement('div');
+sys.className = 'msg system';
+sys.innerText = m.text;
+box.appendChild(sys);
+return;
+}
+const row = document.createElement('div');
+row.className = 'msg-row ' + m.type;
+        const img = document.createElement('img');
+        img.className = 'avatar-sm';
+        img.src = m.avatar || '';
+        const bubble = document.createElement('div');
+        bubble.className = 'msg';
+        const strong = document.createElement('strong');
+        strong.innerText = m.sender + ': ';
+        bubble.appendChild(strong);
+        bubble.appendChild(document.createTextNode(m.text));
+        row.appendChild(img);
+        row.appendChild(bubble);
 
-    document.getElementById('join-btn').onclick = function() {
-      const name = document.getElementById('username-input').value.trim();
-      if (!name) return alert('Type a name first!');
-      socket.emit('register', name);
-    };
-
-    socket.on('registered', (profile) => {
-      document.getElementById('login-box').style.display = 'none';
-      document.getElementById('invite-box').style.display = 'block';
-      document.getElementById('invite-link').value = window.location.origin + '/?invite=' + profile.friendCode;
-      if (pendingInvite) socket.emit('add-friend-by-code', pendingInvite);
-    });
-
-    document.getElementById('copy-btn').onclick = function() {
-      const copyText = document.getElementById('invite-link');
-      copyText.select();
-      navigator.clipboard.writeText(copyText.value);
-      alert('Invite link copied!');
-    };
-
-    socket.on('friend-added', (friend) => {
-      if (!friends[friend.id]) {
-        friends[friend.id] = { ...friend, messages: [] };
-        renderFriends();
-      }
-    });
-
-    function renderFriends() {
-      const list = document.getElementById('friends-list');
-      list.innerHTML = '';
-      Object.values(friends).forEach(f => {
-        const div = document.createElement('div');
-        div.className = 'friend-item' + (activeFriend && activeFriend.id === f.id ? ' active' : '');
-        div.innerText = '@ ' + f.username;
-        div.onclick = () => selectFriend(f.id);
-        list.appendChild(div);
-      });
-    }
-
-    function selectFriend(id) {
-      activeFriend = friends[id];
-      document.getElementById('chat-title').innerText = '@' + activeFriend.username;
-      document.getElementById('msg-input').disabled = false;
-      document.getElementById('send-btn').disabled = false;
-      document.getElementById('call-btn').disabled = false;
-      renderFriends();
-      renderMessages();
-    }
-
-    document.getElementById('send-btn').onclick = sendMessage;
-    document.getElementById('msg-input').onkeydown = (e) => { if (e.key === 'Enter') sendMessage(); };
-
-    function sendMessage() {
-      const input = document.getElementById('msg-input');
-      const text = input.value.trim();
-      if (!text || !activeFriend) return;
-      socket.emit('private-message', { toId: activeFriend.id, text });
-      activeFriend.messages.push({ sender: 'Me', text, type: 'me' });
-      input.value = '';
-      renderMessages();
-    }
-
-    socket.on('private-message', ({ fromId, fromName, text }) => {
-      if (!friends[fromId]) {
-        friends[fromId] = { id: fromId, username: fromName, messages: [] };
-        renderFriends();
-      }
-      friends[fromId].messages.push({ sender: fromName, text, type: 'them' });
-      if (activeFriend && activeFriend.id === fromId) renderMessages();
-    });
-
-    function renderMessages() {
-      const box = document.getElementById('messages');
-      box.innerHTML = '';
-      activeFriend.messages.forEach(m => {
-        const div = document.createElement('div');
-        div.className = 'msg ' + m.type;
-        div.innerHTML = m.type === 'system' ? m.text : '<strong>' + m.sender + ':</strong> ' + m.text;
-        box.appendChild(div);
-      });
-      box.scrollTop = box.scrollHeight;
-    }
-
-    async function setupPeerConnection(partnerId) {
-      callPartnerId = partnerId;
-      localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      peerConnection = new RTCPeerConnection(rtcConfig);
-      localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
-      peerConnection.ontrack = (event) => {
-        document.getElementById('remote-audio').srcObject = event.streams[0];
-      };
-      peerConnection.onicecandidate = (event) => {
-        if (event.candidate) {
-          socket.emit('ice-candidate', { toId: partnerId, candidate: event.candidate });
-        }
-      };
-      document.getElementById('call-btn').style.display = 'none';
-      document.getElementById('hangup-btn').style.display = 'inline-block';
-    }
-
-    document.getElementById('call-btn').onclick = async function() {
-      if (!activeFriend) return;
-      try {
-        await setupPeerConnection(activeFriend.id);
-        const offer = await peerConnection.createOffer();
-        await peerConnection.setLocalDescription(offer);
-        socket.emit('call-offer', { toId: activeFriend.id, offer });
-        addSystemMessage('Calling...');
-      } catch (err) {
-        alert('Could not access microphone: ' + err.message);
-      }
-    };
-
-    socket.on('call-offer', async ({ fromId, fromName, offer }) => {
-      if (!confirm(fromName + ' is calling you. Answer?')) {
-        socket.emit('end-call', { toId: fromId });
-        return;
-      }
-      if (!friends[fromId]) {
-        friends[fromId] = { id: fromId, username: fromName, messages: [] };
-        renderFriends();
-      }
-      selectFriend(fromId);
-      await setupPeerConnection(fromId);
-      await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-      const answer = await peerConnection.createAnswer();
-      await peerConnection.setLocalDescription(answer);
-      socket.emit('call-answer', { toId: fromId, answer });
-      addSystemMessage('Connected to voice call.');
-    });
-
-    socket.on('call-answer', async ({ answer }) => {
-      await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
-      addSystemMessage('Connected to voice call.');
-    });
-
-    socket.on('ice-candidate', async ({ candidate }) => {
-      if (peerConnection) await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
-    });
-
-    socket.on('end-call', () => {
-      cleanupCall();
-      addSystemMessage('Call ended.');
-    });
-
-    document.getElementById('hangup-btn').onclick = function() {
-      if (callPartnerId) socket.emit('end-call', { toId: callPartnerId });
-      cleanupCall();
-      addSystemMessage('You ended the call.');
-    };
-
-    function cleanupCall() {
-      if (peerConnection) { peerConnection.close(); peerConnection = null; }
-      if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
-      callPartnerId = null;
-      document.getElementById('call-btn').style.display = 'inline-block';
-      document.getElementById('hangup-btn').style.display = 'none';
-    }
-
-    function addSystemMessage(text) {                                                                                                        if (activeFriend) {
-        activeFriend.messages.push({ text, type: 'system' });
-        renderMessages();
-      }
-    }
-  </script>
+});
+box.scrollTop = box.scrollHeight;
+}
+// --- VOICE CALL + MUTE + SCREEN SHARE ---
+async function setupPeerConnection(partnerId) {
+callPartnerId = partnerId;
+localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+peerConnection = new RTCPeerConnection(rtcConfig);
+localAudioStream.getTracks().forEach(track => peerConnection.addTrack(track, localAudioStream));
+peerConnection.ontrack = (event) => {
+if (event.track.kind === 'audio') {
+document.getElementById('remote-audio').srcObject = event.streams[0];
+} else if (event.track.kind === 'video') {
+document.getElementById('screen-video').srcObject = event.streams[0];
+document.getElementById('stage-area').style.display = 'flex';
+}
+};
+peerConnection.onicecandidate = (event) => {
+if (event.candidate) {
+socket.emit('ice-candidate', { toId: partnerId, candidate: event.candidate });
+}
+};
+document.getElementById('call-btn').style.display = 'none';
+document.getElementById('mute-btn').style.display = 'inline-block';
+document.getElementById('screen-btn').style.display = 'inline-block';
+document.getElementById('hangup-btn').style.display = 'inline-block';
+}
+document.getElementById('call-btn').onclick = async function() {
+if (!activeFriend) return;
+try {
+await setupPeerConnection(activeFriend.id);
+const offer = await peerConnection.createOffer();
+await peerConnection.setLocalDescription(offer);
+socket.emit('call-offer', { toId: activeFriend.id, offer });
+addSystemMessage('📞 Ringing ' + activeFriend.username + '...');
+} catch (err) {
+alert('Microphone blocked or unavailable: ' + err.message);
+}
+};
+socket.on('call-offer', async ({ fromId, fromName, fromAvatar, offer }) => {
+if (!peerConnection) {
+if (!confirm('📞 ' + fromName + ' is calling you! Answer?')) {
+socket.emit('end-call', { toId: fromId });
+return;
+}
+if (!friends[fromId]) {
+friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
+renderFriends();
+}
+selectFriend(fromId);
+await setupPeerConnection(fromId);
+}
+await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+const answer = await peerConnection.createAnswer();
+await peerConnection.setLocalDescription(answer);
+socket.emit('call-answer', { toId: fromId, answer });
+addSystemMessage('🔊 Connected to voice call!');
+});
+socket.on('call-answer', async ({ answer }) => {
+await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+addSystemMessage('🔊 Connected to voice call!');
+});
+socket.on('ice-candidate', async ({ candidate }) => {
+if (peerConnection) {
+try { await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)); } catch (e) {}
+}
+});
+// Mute / Unmute Microphone
+document.getElementById('mute-btn').onclick = function() {
+if (!localAudioStream) return;
+isMuted = !isMuted;
+localAudioStream.getAudioTracks().forEach(t => t.enabled = !isMuted);
+const btn = document.getElementById('mute-btn');
+btn.innerText = isMuted ? '🔇 Unmute' : '🎤 Mute';
+btn.classList.toggle('muted', isMuted);
+};
+// Screen Share Toggle (Computer browsers)
+document.getElementById('screen-btn').onclick = async function() {
+if (!peerConnection || !callPartnerId) return;
+const btn = document.getElementById('screen-btn');
+if (!localScreenStream) {
+try {
+localScreenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+const videoTrack = localScreenStream.getVideoTracks()[0];
+screenSender = peerConnection.addTrack(videoTrack, localScreenStream);
+// Renegotiate WebRTC so friend sees the screen immediately
+const offer = await peerConnection.createOffer();
+await peerConnection.setLocalDescription(offer);
+socket.emit('call-offer', { toId: callPartnerId, offer });
+socket.emit('screen-state', { toId: callPartnerId, sharing: true });
+document.getElementById('screen-video').srcObject = localScreenStream;
+document.getElementById('stage-area').style.display = 'flex';
+btn.innerText = '🛑 Stop Sharing';
+btn.classList.add('sharing');
+videoTrack.onended = () => stopScreenShare();
+} catch (err) {
+alert('Screen share cancelled or not supported on this phone.');
+}
+} else {
+stopScreenShare();
+}
+};
+function stopScreenShare() {
+if (localScreenStream) {
+localScreenStream.getTracks().forEach(t => t.stop());
+localScreenStream = null;
+}
+if (screenSender && peerConnection) {
+peerConnection.removeTrack(screenSender);
+screenSender = null;
+}
+if (callPartnerId) socket.emit('screen-state', { toId: callPartnerId, sharing: false });
+document.getElementById('stage-area').style.display = 'none';
+const btn = document.getElementById('screen-btn');
+btn.innerText = '🖥️ Share Screen';
+btn.classList.remove('sharing');
+}
+socket.on('screen-state', ({ sharing }) => {
+document.getElementById('stage-area').style.display = sharing ? 'flex' : 'none';
+});
+socket.on('end-call', () => {
+cleanupCall();
+addSystemMessage('Call ended.');
+});
+document.getElementById('hangup-btn').onclick = function() {
+if (callPartnerId) socket.emit('end-call', { toId: callPartnerId });
+cleanupCall();
+addSystemMessage('You ended the call.');
+};
+function cleanupCall() {
+stopScreenShare();
+if (peerConnection) { peerConnection.close(); peerConnection = null; }
+if (localAudioStream) { localAudioStream.getTracks().forEach(t => t.stop()); localAudioStream = null; }
+callPartnerId = null;
+isMuted = false;
+document.getElementById('call-btn').style.display = 'inline-block';
+document.getElementById('mute-btn').style.display = 'none';
+document.getElementById('mute-btn').innerText = '🎤 Mute';
+document.getElementById('mute-btn').classList.remove('muted');
+document.getElementById('screen-btn').style.display = 'none';
+document.getElementById('hangup-btn').style.display = 'none';
+}
+function addSystemMessage(text) {
+if (activeFriend) {
+activeFriend.messages.push({ text, type: 'system' });
+renderMessages();
+}
+}
+ </script>
 </body>
 </html>
