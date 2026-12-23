@@ -58,27 +58,20 @@
     .modal-card h3 { color: white; margin-bottom: 10px; }
     .modal-card p { font-size: 14px; color: #b5bac1; margin-bottom: 14px; line-height: 1.5; }
     #pfp-canvas { width: 120px; height: 120px; border-radius: 50%; border: 3px solid #5865f2; margin: 10px auto; display: block; }
-        #back-btn { display: none; width: auto; margin: 0 10px 0 0; padding: 6px 12px; background: #3f4147; font-size: 16px; }
-
-        @media (max-width: 680px) {
+    #back-btn { display: none; width: auto; margin: 0 10px 0 0; padding: 6px 12px; background: #3f4147; font-size: 16px; }
+    @media (max-width: 680px) {
       #sidebar { width: 100%; height: 100vh; max-height: none; border-right: none; border-bottom: none; }
       #chat-area { display: none; width: 100%; height: 100vh; }
       body.mobile-chat-open #sidebar { display: none; }
       body.mobile-chat-open #chat-area { display: flex; }
       #back-btn { display: inline-block; }
-
-      /* Call button locked to top-right */
       #chat-header { padding: 10px 12px; justify-content: space-between; width: 100%; }
       #call-controls { margin-left: auto; justify-content: flex-end; }
-
-      /* Centered input bar: Send on left, Message box in middle, Image on right */
       #input-bar { padding: 10px 12px; gap: 8px; justify-content: center; align-items: center; max-width: 520px; width: 100%; margin: 0 auto; }
       #send-btn { order: 1; padding: 9px 14px !important; }
       #msg-input { order: 2; flex: 1; }
       #img-btn { order: 3; padding: 9px 12px !important; }
     }
-
-
   </style>
 </head>
 <body>
@@ -123,7 +116,7 @@
   </div>
 
   <div id="chat-area">
-        <div id="chat-header">
+    <div id="chat-header">
       <div style="display:flex; align-items:center; min-width:0;">
         <button id="back-btn">←</button>
         <span id="chat-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Select a friend to start chatting</span>
@@ -135,15 +128,6 @@
         <button id="hangup-btn">End Call</button>
       </div>
     </div>
-
-    <div id="incoming-call-bar" style="display:none; position:fixed; top:16px; left:50%; transform:translateX(-50%); width:92%; max-width:420px; background:#23a559; color:white; padding:14px 16px; border-radius:12px; box-shadow:0 8px 25px rgba(0,0,0,0.6); align-items:center; justify-content:space-between; font-weight:bold; z-index:999;">
-      <span id="incoming-call-text">📞 Incoming call...</span>
-      <div style="display:flex; gap:8px;">
-        <button id="accept-call-btn" style="margin:0; width:auto; background:#1e1f22; padding:8px 14px;">Answer Call</button>
-        <button id="decline-call-btn" style="margin:0; width:auto; background:#da373c; padding:8px 12px;">Decline</button>
-      </div>
-    </div>
-
 
     <div id="stage-area">
       <video id="screen-video" autoplay playsinline></video>
@@ -160,6 +144,14 @@
     </div>
   </div>
 
+  <div id="incoming-call-bar" style="display:none; position:fixed; top:16px; left:50%; transform:translateX(-50%); width:92%; max-width:420px; background:#23a559; color:white; padding:14px 16px; border-radius:12px; box-shadow:0 8px 25px rgba(0,0,0,0.6); align-items:center; justify-content:space-between; font-weight:bold; z-index:999;">
+    <span id="incoming-call-text">📞 Incoming call...</span>
+    <div style="display:flex; gap:8px;">
+      <button id="accept-call-btn" style="margin:0; width:auto; background:#1e1f22; padding:8px 14px;">Answer Call</button>
+      <button id="decline-call-btn" style="margin:0; width:auto; background:#da373c; padding:8px 12px;">Decline</button>
+    </div>
+  </div>
+
   <div class="modal-bg" id="pfp-modal">
     <div class="modal-card">
       <h3>🎨 Profile Picture Editor</h3>
@@ -168,29 +160,7 @@
         <div class="dot" style="background:#5865f2;" onclick="drawDefaultPfp('#5865f2')"></div>
         <div class="dot" style="background:#23a559;" onclick="drawDefaultPfp('#23a559')"></div>
         <div class="dot" style="background:#da373c;" onclick="drawDefaultPfp('#da373c')"></div>
-        <div class="dot" style="background:#f0b232;" onclick="drawDefaultPfp('#f0b232')"></div>
-        <div class="dot" style="background:#eb459e;" onclick="drawDefaultPfp('#eb459e')"></div>
-      </div>
-      <input type="file" id="pfp-upload" accept="image/*" style="font-size:12px;">
-      <button id="save-pfp-btn">Save Avatar</button>
-      <button onclick="document.getElementById('pfp-modal').style.display='none'" style="background:#383a40;">Cancel</button>
-    </div>
-  </div>
-
-  <div class="modal-bg" id="credits-modal">
-    <div class="modal-card">
-      <h3>🎬 MiniCord Credits</h3>
-      <p>
-        <strong>Created & Built By:</strong> You! 🚀<br>
-        <strong>Features:</strong> Instant Friend Invite Links, Camera Roll Photos, Live Voice Calling, Screen Sharing & Custom Avatars.
-      </p>
-      <button id="share-app-btn" style="background:#23a559;">📋 Copy App Link to Share</button>
-      <button onclick="document.getElementById('credits-modal').style.display='none'" style="background:#383a40;">Close</button>
-    </div>
-  </div>
-
-  <audio id="remote-audio" autoplay></audio>
-
+ ```html
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
@@ -203,147 +173,166 @@
     let screenSender = null;
     let callPartnerId = null;
     let isMuted = false;
+    let incomingCallData = null;
+    let ringtoneTimer = null;
 
     const rtcConfig = {
       iceServers: [
         { urls: 'stun:stun.relay.metered.ca:80' },
         { urls: 'turn:global.relay.metered.ca:80', username: 'e8dd65b92f62d3e365b807c9', credential: '3k2+3p7P9xL8vN1q' },
-{ urls: 'turn:global.relay.metered.ca:443?transport=tcp', username: 'e8dd65b92f62d3e365b807c9', credential: '3k2+3p7P9xL8vN1q' }
-]
-};
-const canvas = document.getElementById('pfp-canvas');
-const ctx = canvas.getContext('2d');
-let currentAvatarData = '';
-function drawDefaultPfp(bgColor) {
-const nameVal = document.getElementById('username-input').value.trim() || 'M';
-ctx.fillStyle = bgColor;
-ctx.fillRect(0, 0, 200, 200);
-ctx.fillStyle = 'white';
-ctx.font = 'bold 95px sans-serif';
-ctx.textAlign = 'center';
-ctx.textBaseline = 'middle';
-ctx.fillText(nameVal[0].toUpperCase(), 100, 108);
-currentAvatarData = canvas.toDataURL('image/jpeg', 0.8);
-}
-drawDefaultPfp('#5865f2');
-document.getElementById('login-avatar-preview').src = currentAvatarData;
-document.getElementById('open-pfp-setup').onclick = () => {
-drawDefaultPfp('#5865f2');
-document.getElementById('pfp-modal').style.display = 'flex';
-};
-document.getElementById('edit-pfp-btn').onclick = () => {
-document.getElementById('pfp-modal').style.display = 'flex';
-};
-document.getElementById('pfp-upload').onchange = function(e) {
-const file = e.target.files[0];
-if (!file) return;
-const reader = new FileReader();
-reader.onload = function(event) {
-const img = new Image();
-img.onload = function() {
-const size = Math.min(img.width, img.height);
-ctx.clearRect(0, 0, 200, 200);
-ctx.drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, 200, 200);
-currentAvatarData = canvas.toDataURL('image/jpeg', 0.75);
-};
-img.src = event.target.result;
-};
-reader.readAsDataURL(file);
-};
-document.getElementById('save-pfp-btn').onclick = () => {
-document.getElementById('login-avatar-preview').src = currentAvatarData;
-document.getElementById('dock-avatar').src = currentAvatarData;
-if (myProfile) {
-myProfile.avatar = currentAvatarData;
-socket.emit('update-avatar', currentAvatarData);
-}
-document.getElementById('pfp-modal').style.display = 'none';
-};
-document.getElementById('credits-open-btn').onclick = () => {
-document.getElementById('credits-modal').style.display = 'flex';
-};
-document.getElementById('share-app-btn').onclick = () => {
-copyTextSafe(window.location.origin, 'Website link copied!');
-};
-function copyTextSafe(text, msg) {
-if (navigator.clipboard && navigator.clipboard.writeText) {
-navigator.clipboard.writeText(text).then(() => alert(msg)).catch(() => fallbackCopy(text, msg));
-} else {
-fallbackCopy(text, msg);
-}
-}
-function fallbackCopy(text, msg) {
-const box = document.getElementById('invite-link');
-box.value = text;
-box.select();
-box.setSelectionRange(0, 99999);
-document.execCommand('copy');
-alert(msg);
-}
-const urlParams = new URLSearchParams(window.location.search);
-const pendingInvite = urlParams.get('invite');
-document.getElementById('join-btn').onclick = function() {
-const name = document.getElementById('username-input').value.trim();
-if (!name) return alert('Type a username first!');
-if (!document.getElementById('pfp-upload').files.length) drawDefaultPfp('#5865f2');
-const savedCode = sessionStorage.getItem('minicord_code');
-socket.emit('register', { username: name, avatar: currentAvatarData, savedCode });
-};
-socket.on('registered', (profile) => {
-myProfile = profile;
-sessionStorage.setItem('minicord_code', profile.friendCode);
-document.getElementById('login-box').style.display = 'none';
-document.getElementById('invite-box').style.display = 'block';
-document.getElementById('user-dock').style.display = 'flex';
-document.getElementById('dock-avatar').src = profile.avatar;
-document.getElementById('dock-name').innerText = profile.username;
-document.getElementById('invite-link').value = window.location.origin + '/?invite=' + profile.friendCode;
-if (pendingInvite) {
-setTimeout(() => socket.emit('add-friend-by-code', pendingInvite), 400);
-}
-});
-document.getElementById('copy-btn').onclick = function() {
-const linkVal = document.getElementById('invite-link').value;
-copyTextSafe(linkVal, 'Invite link copied! Keep this tab open while your friend joins.');
-};
-document.getElementById('manual-add-btn').onclick = function() {
-let val = document.getElementById('manual-code-input').value.trim();
-if (!val) return;
-if (val.includes('invite=')) val = val.split('invite=')[1];
-socket.emit('add-friend-by-code', val);
-document.getElementById('manual-code-input').value = '';
-};
-socket.on('friend-error', (msg) => alert(msg));
-socket.on('friend-added', (friend) => {
-if (!friends[friend.id]) {
-friends[friend.id] = { ...friend, messages: [] };
-renderFriends();
-}
-});
-socket.on('friend-updated', ({ id, avatar }) => {
-if (friends[id]) {
-friends[id].avatar = avatar;
-renderFriends();
-if (activeFriend && activeFriend.id === id) renderMessages();
-}
-});
-function renderFriends() {
-const list = document.getElementById('friends-list');
-list.innerHTML = '';
-Object.values(friends).forEach(f => {
-const div = document.createElement('div');
-div.className = 'friend-item' + (activeFriend && activeFriend.id === f.id ? ' active' : '');
-const img = document.createElement('img');
-img.className = 'avatar-sm';
-img.src = f.avatar || '';
-const span = document.createElement('span');
-span.innerText = f.username;
-div.appendChild(img);
-div.appendChild(span);
-div.onclick = () => selectFriend(f.id);
-list.appendChild(div);
-});
-}
+        { urls: 'turn:global.relay.metered.ca:443?transport=tcp', username: 'e8dd65b92f62d3e365b807c9', credential: '3k2+3p7P9xL8vN1q' }
+      ]
+    };
+
+    const canvas = document.getElementById('pfp-canvas');
+    const ctx = canvas.getContext('2d');
+    let currentAvatarData = '';
+
+    function drawDefaultPfp(bgColor) {
+      const nameVal = document.getElementById('username-input').value.trim() || 'M';
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, 200, 200);
+      ctx.fillStyle = 'white';
+      ctx.font = 'bold 95px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(nameVal[0].toUpperCase(), 100, 108);
+      currentAvatarData = canvas.toDataURL('image/jpeg', 0.8);
+    }
+    drawDefaultPfp('#5865f2');
+    document.getElementById('login-avatar-preview').src = currentAvatarData;
+
+    document.getElementById('open-pfp-setup').onclick = () => {
+      drawDefaultPfp('#5865f2');
+      document.getElementById('pfp-modal').style.display = 'flex';
+    };
+    document.getElementById('edit-pfp-btn').onclick = () => {
+      document.getElementById('pfp-modal').style.display = 'flex';
+    };
+
+    document.getElementById('pfp-upload').onchange = function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const img = new Image();
+        img.onload = function() {
+          const size = Math.min(img.width, img.height);
+          ctx.clearRect(0, 0, 200, 200);
+          ctx.drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, 200, 200);
+          currentAvatarData = canvas.toDataURL('image/jpeg', 0.75);
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    document.getElementById('save-pfp-btn').onclick = () => {
+      document.getElementById('login-avatar-preview').src = currentAvatarData;
+      document.getElementById('dock-avatar').src = currentAvatarData;
+      if (myProfile) {
+        myProfile.avatar = currentAvatarData;
+        socket.emit('update-avatar', currentAvatarData);
+      }
+      document.getElementById('pfp-modal').style.display = 'none';
+    };
+
+    document.getElementById('credits-open-btn').onclick = () => {
+      document.getElementById('credits-modal').style.display = 'flex';
+    };
+    document.getElementById('share-app-btn').onclick = () => {
+      copyTextSafe(window.location.origin, 'Website link copied!');
+    };
+
+    function copyTextSafe(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => alert(msg)).catch(() => fallbackCopy(text, msg));
+      } else {
+        fallbackCopy(text, msg);
+      }
+    }
+    function fallbackCopy(text, msg) {
+      const box = document.getElementById('invite-link');
+      box.value = text;
+      box.select();
+      box.setSelectionRange(0, 99999);
+      document.execCommand('copy');
+      alert(msg);
+    }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const pendingInvite = urlParams.get('invite');
+
+    document.getElementById('join-btn').onclick = function() {
+      const name = document.getElementById('username-input').value.trim();
+      if (!name) return alert('Type a username first!');
+      if (!document.getElementById('pfp-upload').files.length) drawDefaultPfp('#5865f2');
+      const savedCode = sessionStorage.getItem('minicord_code');
+      socket.emit('register', { username: name, avatar: currentAvatarData, savedCode });
+    };
+
+    socket.on('registered', (profile) => {
+      myProfile = profile;
+      sessionStorage.setItem('minicord_code', profile.friendCode);
+      document.getElementById('login-box').style.display = 'none';
+      document.getElementById('invite-box').style.display = 'block';
+      document.getElementById('user-dock').style.display = 'flex';
+      document.getElementById('dock-avatar').src = profile.avatar;
+      document.getElementById('dock-name').innerText = profile.username;
+      document.getElementById('invite-link').value = window.location.origin + '/?invite=' + profile.friendCode;
+      if (pendingInvite) {
+        setTimeout(() => socket.emit('add-friend-by-code', pendingInvite), 400);
+      }
+    });
+
+    document.getElementById('copy-btn').onclick = function() {
+      const linkVal = document.getElementById('invite-link').value;
+      copyTextSafe(linkVal, 'Invite link copied! Keep this tab open while your friend joins.');
+    };
+
+    document.getElementById('manual-add-btn').onclick = function() {
+      let val = document.getElementById('manual-code-input').value.trim();
+      if (!val) return;
+      if (val.includes('invite=')) val = val.split('invite=')[1];
+      socket.emit('add-friend-by-code', val);
+      document.getElementById('manual-code-input').value = '';
+    };
+
+    socket.on('friend-error', (msg) => alert(msg));
+
+    socket.on('friend-added', (friend) => {
+      if (!friends[friend.id]) {
+        friends[friend.id] = { ...friend, messages: [] };
+        renderFriends();
+      }
+    });
+
+    socket.on('friend-updated', ({ id, avatar }) => {
+      if (friends[id]) {
+        friends[id].avatar = avatar;
+        renderFriends();
+        if (activeFriend && activeFriend.id === id) renderMessages();
+      }
+    });
+
+    function renderFriends() {
+      const list = document.getElementById('friends-list');
+      list.innerHTML = '';
+      Object.values(friends).forEach(f => {
+        const div = document.createElement('div');
+        div.className = 'friend-item' + (activeFriend && activeFriend.id === f.id ? ' active' : '');
+        const img = document.createElement('img');
+        img.className = 'avatar-sm';
+        img.src = f.avatar || '';
+        const span = document.createElement('span');
+        span.innerText = f.username;
+        div.appendChild(img);
+        div.appendChild(span);
+        div.onclick = () => selectFriend(f.id);
+        list.appendChild(div);
+      });
+    }
+
     document.getElementById('back-btn').onclick = function() {
       document.body.classList.remove('mobile-chat-open');
     };
@@ -361,57 +350,62 @@ list.appendChild(div);
       renderMessages();
     }
 
-document.getElementById('send-btn').onclick = sendMessage;
-document.getElementById('msg-input').onkeydown = (e) => { if (e.key === 'Enter') sendMessage(); };
-document.getElementById('img-btn').onclick = () => {
-if (activeFriend) document.getElementById('img-input').click();
-};
-document.getElementById('img-input').onchange = function(e) {
-const file = e.target.files[0];
-if (!file || !activeFriend) return;
-const reader = new FileReader();
-reader.onload = function(event) {
-const img = new Image();
-img.onload = function() {
-const c = document.createElement('canvas');
-const scale = Math.min(1, 600 / img.width);
-c.width = img.width * scale;
-c.height = img.height * scale;
-c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-const photoData = c.toDataURL('image/jpeg', 0.75);
-socket.emit('private-message', { toId: activeFriend.id, text: '', image: photoData });
-activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text: '', image: photoData, type: 'me' });
-renderMessages();
-};
-img.src = event.target.result;
-};
-reader.readAsDataURL(file);
-e.target.value = '';
-};
-function sendMessage() {
-const input = document.getElementById('msg-input');
-const text = input.value.trim();
-if (!text || !activeFriend) return;
-socket.emit('private-message', { toId: activeFriend.id, text, image: null });
-activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text, image: null, type: 'me' });
-input.value = '';
-renderMessages();
-}
-socket.on('private-message', ({ fromId, fromName, fromAvatar, text, image }) => {
-if (!friends[fromId]) {
-friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
-renderFriends();
-}
-friends[fromId].messages.push({ sender: fromName, avatar: fromAvatar, text, image, type: 'them' });
-if (activeFriend && activeFriend.id === fromId) renderMessages();
-});
-function renderMessages() {
-const box = document.getElementById('messages');
-box.innerHTML = '';
-activeFriend.messages.forEach(m => {
-if (m.type === 'system') {
-const sys = document.createElement('div');
-sys.className = 'msg system';
+    document.getElementById('send-btn').onclick = sendMessage;
+    document.getElementById('msg-input').onkeydown = (e) => { if (e.key === 'Enter') sendMessage(); };
+
+    document.getElementById('img-btn').onclick = () => {
+      if (activeFriend) document.getElementById('img-input').click();
+    };
+
+    document.getElementById('img-input').onchange = function(e) {
+      const file = e.target.files[0];
+      if (!file || !activeFriend) return;
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const img = new Image();
+        img.onload = function() {
+          const c = document.createElement('canvas');
+          const scale = Math.min(1, 600 / img.width);
+          c.width = img.width * scale;
+          c.height = img.height * scale;
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const photoData = c.toDataURL('image/jpeg', 0.75);
+          socket.emit('private-message', { toId: activeFriend.id, text: '', image: photoData });
+          activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text: '', image: photoData, type: 'me' });
+          renderMessages();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    };
+
+    function sendMessage() {
+      const input = document.getElementById('msg-input');
+      const text = input.value.trim();
+      if (!text || !activeFriend) return;
+      socket.emit('private-message', { toId: activeFriend.id, text, image: null });
+      activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text, image: null, type: 'me' });
+      input.value = '';
+      renderMessages();
+    }
+
+    socket.on('private-message', ({ fromId, fromName, fromAvatar, text, image }) => {
+      if (!friends[fromId]) {
+        friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
+        renderFriends();
+      }
+      friends[fromId].messages.push({ sender: fromName, avatar: fromAvatar, text, image, type: 'them' });
+      if (activeFriend && activeFriend.id === fromId) renderMessages();
+    });
+
+    function renderMessages() {
+      const box = document.getElementById('messages');
+      box.innerHTML = '';
+      activeFriend.messages.forEach(m => {
+        if (m.type === 'system') {
+          const sys = document.createElement('div');
+          sys.className = 'msg system';
 sys.innerText = m.text;
 box.appendChild(sys);
 return;
@@ -441,6 +435,31 @@ row.appendChild(bubble);
 box.appendChild(row);
 });
 box.scrollTop = box.scrollHeight;
+}
+function playRingBeep() {
+try {
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const ctx = new AudioCtx();
+const osc = ctx.createOscillator();
+const gain = ctx.createGain();
+osc.type = 'sine';
+osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.18);
+gain.gain.setValueAtTime(0.15, ctx.currentTime);
+gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+osc.connect(gain);
+gain.connect(ctx.destination);
+osc.start();
+osc.stop(ctx.currentTime + 0.45);
+} catch (e) {}
+}
+function startRingtone() {
+stopRingtone();
+playRingBeep();
+ringtoneTimer = setInterval(playRingBeep, 2000);
+}
+function stopRingtone() {
+if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
 }
 async function setupPeerConnection(partnerId) {
 callPartnerId = partnerId;
@@ -475,91 +494,45 @@ addSystemMessage('📞 Ringing ' + activeFriend.username + '...');
 alert('Microphone blocked: ' + err.message);
 }
 };
-    let incomingCallData = null;
-    let ringtoneTimer = null;
-
-    function playRingBeep() {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(523.25, ctx.currentTime);
-        osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.18);
-        gain.gain.setValueAtTime(0.15, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.45);
-      } catch (e) {}
-    }
-
-    function startRingtone() {
-      stopRingtone();
-      playRingBeep();
-      ringtoneTimer = setInterval(playRingBeep, 2000);
-    }
-
-    function stopRingtone() {
-      if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
-    }
-
-    socket.on('call-offer', async ({ fromId, fromName, fromAvatar, offer }) => {
-      if (peerConnection) {
-        await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-        const answer = await peerConnection.createAnswer();
-        await peerConnection.setLocalDescription(answer);
-        socket.emit('call-answer', { toId: fromId, answer });
-        return;
-      }
-      incomingCallData = { fromId, fromName, fromAvatar, offer };
-      document.getElementById('incoming-call-text').innerText = '📞 ' + fromName + ' is calling...';
-      document.getElementById('incoming-call-bar').style.display = 'flex';
-      startRingtone();
-    });
-
-    document.getElementById('accept-call-btn').onclick = async function() {
-      stopRingtone();
-      if (!incomingCallData) return;
-      const { fromId, fromName, fromAvatar, offer } = incomingCallData;
-      incomingCallData = null;
-      document.getElementById('incoming-call-bar').style.display = 'none';
-
-      if (!friends[fromId]) {
-        friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
-        renderFriends();
-      }
-      selectFriend(fromId);
-      await setupPeerConnection(fromId);
-      await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-      const answer = await peerConnection.createAnswer();
-      await peerConnection.setLocalDescription(answer);
-      socket.emit('call-answer', { toId: fromId, answer });
-      addSystemMessage('🔊 Connected to voice call!');
-    };
-
-    document.getElementById('decline-call-btn').onclick = function() {
-      stopRingtone();
-      if (incomingCallData) {
-        socket.emit('end-call', { toId: incomingCallData.fromId });
-        incomingCallData = null;
-      }
-      document.getElementById('incoming-call-bar').style.display = 'none';
-    };
-
+socket.on('call-offer', async ({ fromId, fromName, fromAvatar, offer }) => {
+if (peerConnection) {
+await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+const answer = await peerConnection.createAnswer();
+await peerConnection.setLocalDescription(answer);
+socket.emit('call-answer', { toId: fromId, answer });
+return;
+}
+incomingCallData = { fromId, fromName, fromAvatar, offer };
+document.getElementById('incoming-call-text').innerText = '📞 ' + fromName + ' is calling...';
+document.getElementById('incoming-call-bar').style.display = 'flex';
+startRingtone();
+});
+document.getElementById('accept-call-btn').onclick = async function() {
+stopRingtone();
+if (!incomingCallData) return;
+const { fromId, fromName, fromAvatar, offer } = incomingCallData;
+incomingCallData = null;
+document.getElementById('incoming-call-bar').style.display = 'none';
+if (!friends[fromId]) {
+friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
 renderFriends();
-
+}
 selectFriend(fromId);
 await setupPeerConnection(fromId);
-
 await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
 const answer = await peerConnection.createAnswer();
 await peerConnection.setLocalDescription(answer);
 socket.emit('call-answer', { toId: fromId, answer });
 addSystemMessage('🔊 Connected to voice call!');
-;
+};
+document.getElementById('decline-call-btn').onclick = function() {
+stopRingtone();
+if (incomingCallData) {
+socket.emit('end-call', { toId: incomingCallData.fromId });
+incomingCallData = null;
+}
+document.getElementById('incoming-call-bar').style.display = 'none';
+};
 socket.on('call-answer', async ({ answer }) => {
 await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
 addSystemMessage('🔊 Connected to voice call!');
@@ -622,9 +595,9 @@ if (callPartnerId) socket.emit('end-call', { toId: callPartnerId });
 cleanupCall();
 addSystemMessage('You ended the call.');
 };
-function cleanupCall() {stopRingtone();
-   document.getElementById('incoming-call-bar').style.display = 'none';
-   stopScreenShare();
+function cleanupCall() {
+stopRingtone();
+document.getElementById('incoming-call-bar').style.display = 'none';
 stopScreenShare();
 if (peerConnection) { peerConnection.close(); peerConnection = null; }
 if (localAudioStream) { localAudioStream.getTracks().forEach(t => t.stop()); localAudioStream = null; }
@@ -642,7 +615,8 @@ if (activeFriend) {
 activeFriend.messages.push({ text, type: 'system' });
 renderMessages();
 }
-}  
+}
+
 </script>
    </body>
    </html>
