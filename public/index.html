@@ -60,17 +60,24 @@
     #pfp-canvas { width: 120px; height: 120px; border-radius: 50%; border: 3px solid #5865f2; margin: 10px auto; display: block; }
         #back-btn { display: none; width: auto; margin: 0 10px 0 0; padding: 6px 12px; background: #3f4147; font-size: 16px; }
 
-    @media (max-width: 680px) {
+        @media (max-width: 680px) {
       #sidebar { width: 100%; height: 100vh; max-height: none; border-right: none; border-bottom: none; }
       #chat-area { display: none; width: 100%; height: 100vh; }
       body.mobile-chat-open #sidebar { display: none; }
       body.mobile-chat-open #chat-area { display: flex; }
       #back-btn { display: inline-block; }
-      #chat-header { padding: 10px 12px; }
-      #input-bar { padding: 10px; gap: 6px; }
-      #img-btn { padding: 0 12px !important; }
-      #send-btn { padding: 0 14px !important; }
+
+      /* Call button locked to top-right */
+      #chat-header { padding: 10px 12px; justify-content: space-between; width: 100%; }
+      #call-controls { margin-left: auto; justify-content: flex-end; }
+
+      /* Centered input bar: Send on left, Message box in middle, Image on right */
+      #input-bar { padding: 10px 12px; gap: 8px; justify-content: center; align-items: center; max-width: 520px; width: 100%; margin: 0 auto; }
+      #send-btn { order: 1; padding: 9px 14px !important; }
+      #msg-input { order: 2; flex: 1; }
+      #img-btn { order: 3; padding: 9px 12px !important; }
     }
+
 
   </style>
 </head>
@@ -116,14 +123,11 @@
   </div>
 
   <div id="chat-area">
-    <div id="chat-header">
-          <div id="chat-header">
+        <div id="chat-header">
       <div style="display:flex; align-items:center; min-width:0;">
         <button id="back-btn">←</button>
         <span id="chat-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Select a friend to start chatting</span>
       </div>
-      <div id="call-controls">
-
       <div id="call-controls">
         <button id="call-btn" disabled>📞 Call</button>
         <button id="mute-btn">🎤 Mute</button>
@@ -131,6 +135,15 @@
         <button id="hangup-btn">End Call</button>
       </div>
     </div>
+
+    <div id="incoming-call-bar" style="display:none; position:fixed; top:16px; left:50%; transform:translateX(-50%); width:92%; max-width:420px; background:#23a559; color:white; padding:14px 16px; border-radius:12px; box-shadow:0 8px 25px rgba(0,0,0,0.6); align-items:center; justify-content:space-between; font-weight:bold; z-index:999;">
+      <span id="incoming-call-text">📞 Incoming call...</span>
+      <div style="display:flex; gap:8px;">
+        <button id="accept-call-btn" style="margin:0; width:auto; background:#1e1f22; padding:8px 14px;">Answer Call</button>
+        <button id="decline-call-btn" style="margin:0; width:auto; background:#da373c; padding:8px 12px;">Decline</button>
+      </div>
+    </div>
+
 
     <div id="stage-area">
       <video id="screen-video" autoplay playsinline></video>
@@ -462,25 +475,91 @@ addSystemMessage('📞 Ringing ' + activeFriend.username + '...');
 alert('Microphone blocked: ' + err.message);
 }
 };
-socket.on('call-offer', async ({ fromId, fromName, fromAvatar, offer }) => {
-if (!peerConnection) {
-if (!confirm('📞 ' + fromName + ' is calling you! Answer?')) {
-socket.emit('end-call', { toId: fromId });
-return;
-}
-if (!friends[fromId]) {
-friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
+    let incomingCallData = null;
+    let ringtoneTimer = null;
+
+    function playRingBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+        osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.18);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.45);
+      } catch (e) {}
+    }
+
+    function startRingtone() {
+      stopRingtone();
+      playRingBeep();
+      ringtoneTimer = setInterval(playRingBeep, 2000);
+    }
+
+    function stopRingtone() {
+      if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
+    }
+
+    socket.on('call-offer', async ({ fromId, fromName, fromAvatar, offer }) => {
+      if (peerConnection) {
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        socket.emit('call-answer', { toId: fromId, answer });
+        return;
+      }
+      incomingCallData = { fromId, fromName, fromAvatar, offer };
+      document.getElementById('incoming-call-text').innerText = '📞 ' + fromName + ' is calling...';
+      document.getElementById('incoming-call-bar').style.display = 'flex';
+      startRingtone();
+    });
+
+    document.getElementById('accept-call-btn').onclick = async function() {
+      stopRingtone();
+      if (!incomingCallData) return;
+      const { fromId, fromName, fromAvatar, offer } = incomingCallData;
+      incomingCallData = null;
+      document.getElementById('incoming-call-bar').style.display = 'none';
+
+      if (!friends[fromId]) {
+        friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
+        renderFriends();
+      }
+      selectFriend(fromId);
+      await setupPeerConnection(fromId);
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+      const answer = await peerConnection.createAnswer();
+      await peerConnection.setLocalDescription(answer);
+      socket.emit('call-answer', { toId: fromId, answer });
+      addSystemMessage('🔊 Connected to voice call!');
+    };
+
+    document.getElementById('decline-call-btn').onclick = function() {
+      stopRingtone();
+      if (incomingCallData) {
+        socket.emit('end-call', { toId: incomingCallData.fromId });
+        incomingCallData = null;
+      }
+      document.getElementById('incoming-call-bar').style.display = 'none';
+    };
+
 renderFriends();
-}
+
 selectFriend(fromId);
 await setupPeerConnection(fromId);
-}
+
 await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
 const answer = await peerConnection.createAnswer();
 await peerConnection.setLocalDescription(answer);
 socket.emit('call-answer', { toId: fromId, answer });
 addSystemMessage('🔊 Connected to voice call!');
-});
+;
 socket.on('call-answer', async ({ answer }) => {
 await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
 addSystemMessage('🔊 Connected to voice call!');
@@ -543,7 +622,9 @@ if (callPartnerId) socket.emit('end-call', { toId: callPartnerId });
 cleanupCall();
 addSystemMessage('You ended the call.');
 };
-function cleanupCall() {
+function cleanupCall() {stopRingtone();
+   document.getElementById('incoming-call-bar').style.display = 'none';
+   stopScreenShare();
 stopScreenShare();
 if (peerConnection) { peerConnection.close(); peerConnection = null; }
 if (localAudioStream) { localAudioStream.getTracks().forEach(t => t.stop()); localAudioStream = null; }
