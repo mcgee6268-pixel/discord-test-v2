@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MiniCord</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+    body { display: flex; height: 100vh; background: #313338; color: #dbdee1; }
+    #sidebar { width: 260px; background: #2b2d31; display: flex; flex-direction: column; padding: 15px; flex-shrink: 0; }
+    .box { background: #1e1f22; padding: 10px; border-radius: 6px; margin-bottom: 15px; }
+    input, button { width: 100%; padding: 8px; margin-top: 6px; border: none; border-radius: 4px; }
+    input { background: #383a40; color: white; }
+    button { background: #5865f2; color: white; font-weight: bold; cursor: pointer; }
+    button:hover { background: #4752c4; }
+    button:disabled { background: #4e5058; cursor: not-allowed; }
+    .friend-item { padding: 10px; border-radius: 5px; cursor: pointer; margin-top: 5px; }
+    .friend-item:hover, .active { background: #3f4147; color: white; }
+    #chat-area { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    #chat-header { padding: 15px; border-bottom: 1px solid #1e1f22; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+    #call-btn { background: #23a559; width: auto; margin: 0; padding: 6px 14px; }
+    #hangup-btn { background: #da373c; width: auto; margin: 0; padding: 6px 14px; display: none; }
+    #messages { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { background: #2b2d31; padding: 10px; border-radius: 6px; max-width: 75%; word-wrap: break-word; }
+    .msg.me { align-self: flex-end; background: #5865f2; }
+    .msg.system { align-self: center; background: #1e1f22; font-size: 0.85em; color: #949ba4; }
+    #input-bar { display: flex; padding: 15px; gap: 10px; background: #313338; }
+    #input-bar input { margin: 0; flex: 1; }
+    #input-bar button { width: auto; margin: 0; padding: 0 20px; }
+    @media (max-width: 650px) {
+      body { flex-direction: column; }
+      #sidebar { width: 100%; max-height: 38vh; overflow-y: auto; border-bottom: 2px solid #1e1f22; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="sidebar">
+    <div class="box" id="login-box">
+      <h4>1. Pick a Username</h4>
+      <input type="text" id="username-input" placeholder="Enter name...">
+      <button id="join-btn">Join</button>
+    </div>
+
+    <div class="box" id="invite-box" style="display:none;">
+      <h4>Your Friend Link</h4>
+      <input type="text" id="invite-link" readonly>
+      <button id="copy-btn">Copy Invite Link</button>
+    </div>
+
+    <h4>Friends</h4>
+    <div id="friends-list"></div>
+  </div>
+
+  <div id="chat-area">
+    <div id="chat-header">
+      <span id="chat-title">Select a friend to start chatting</span>
+      <div>
+        <button id="call-btn" disabled>📞 Call</button>
+        <button id="hangup-btn">End Call</button>
+      </div>
+    </div>
+    <div id="messages"></div>
+    <div id="input-bar">
+      <input type="text" id="msg-input" placeholder="Message..." disabled>
+      <button id="send-btn" disabled>Send</button>
+    </div>
+  </div>
+
+  <audio id="remote-audio" autoplay></audio>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let activeFriend = null;
+    const friends = {};
+    let peerConnection = null;
+    let localStream = null;
+    let callPartnerId = null;
+      const rtcConfig = { iceServers: [{ urls: 'stun:https://google.com' }] };
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const pendingInvite = urlParams.get('invite');
+
+    document.getElementById('join-btn').onclick = function() {
+      const name = document.getElementById('username-input').value.trim();
+      if (!name) return alert('Type a name first!');
+      socket.emit('register', name);
+    };
+
+    socket.on('registered', (profile) => {
+      document.getElementById('login-box').style.display = 'none';
+      document.getElementById('invite-box').style.display = 'block';
+      document.getElementById('invite-link').value = window.location.origin + '/?invite=' + profile.friendCode;
+      if (pendingInvite) socket.emit('add-friend-by-code', pendingInvite);
+    });
+
+    document.getElementById('copy-btn').onclick = function() {
+      const copyText = document.getElementById('invite-link');
+      copyText.select();
+      navigator.clipboard.writeText(copyText.value);
+      alert('Invite link copied!');
+    };
+
+    socket.on('friend-added', (friend) => {
+      if (!friends[friend.id]) {
+        friends[friend.id] = { ...friend, messages: [] };
+        renderFriends();
+      }
+    });
+
+    function renderFriends() {
+      const list = document.getElementById('friends-list');
+      list.innerHTML = '';
+      Object.values(friends).forEach(f => {
+        const div = document.createElement('div');
+        div.className = 'friend-item' + (activeFriend && activeFriend.id === f.id ? ' active' : '');
+        div.innerText = '@ ' + f.username;
+        div.onclick = () => selectFriend(f.id);
+        list.appendChild(div);
+      });
+    }
+
+    function selectFriend(id) {
+      activeFriend = friends[id];
+      document.getElementById('chat-title').innerText = '@' + activeFriend.username;
+      document.getElementById('msg-input').disabled = false;
+      document.getElementById('send-btn').disabled = false;
+      document.getElementById('call-btn').disabled = false;
+      renderFriends();
+      renderMessages();
+    }
+
+    document.getElementById('send-btn').onclick = sendMessage;
+    document.getElementById('msg-input').onkeydown = (e) => { if (e.key === 'Enter') sendMessage(); };
+
+    function sendMessage() {
+      const input = document.getElementById('msg-input');
+      const text = input.value.trim();
+      if (!text || !activeFriend) return;
+      socket.emit('private-message', { toId: activeFriend.id, text });
+      activeFriend.messages.push({ sender: 'Me', text, type: 'me' });
+      input.value = '';
+      renderMessages();
+    }
+
+    socket.on('private-message', ({ fromId, fromName, text }) => {
+      if (!friends[fromId]) {
+        friends[fromId] = { id: fromId, username: fromName, messages: [] };
+        renderFriends();
+      }
+      friends[fromId].messages.push({ sender: fromName, text, type: 'them' });
+      if (activeFriend && activeFriend.id === fromId) renderMessages();
+    });
+
+    function renderMessages() {
+      const box = document.getElementById('messages');
+      box.innerHTML = '';
+      activeFriend.messages.forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'msg ' + m.type;
+        div.innerHTML = m.type === 'system' ? m.text : '<strong>' + m.sender + ':</strong> ' + m.text;
+        box.appendChild(div);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function setupPeerConnection(partnerId) {
+      callPartnerId = partnerId;
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      peerConnection = new RTCPeerConnection(rtcConfig);
+      localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+      peerConnection.ontrack = (event) => {
+        document.getElementById('remote-audio').srcObject = event.streams[0];
+      };
+      peerConnection.onicecandidate = (event) => {
+        if (event.candidate) {
+          socket.emit('ice-candidate', { toId: partnerId, candidate: event.candidate });
+        }
+      };
+      document.getElementById('call-btn').style.display = 'none';
+      document.getElementById('hangup-btn').style.display = 'inline-block';
+    }
+
+    document.getElementById('call-btn').onclick = async function() {
+      if (!activeFriend) return;
+      try {
+        await setupPeerConnection(activeFriend.id);
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+        socket.emit('call-offer', { toId: activeFriend.id, offer });
+        addSystemMessage('Calling...');
+      } catch (err) {
+        alert('Could not access microphone: ' + err.message);
+      }
+    };
+
+    socket.on('call-offer', async ({ fromId, fromName, offer }) => {
+      if (!confirm(fromName + ' is calling you. Answer?')) {
+        socket.emit('end-call', { toId: fromId });
+        return;
+      }
+      if (!friends[fromId]) {
+        friends[fromId] = { id: fromId, username: fromName, messages: [] };
+        renderFriends();
+      }
+      selectFriend(fromId);
+      await setupPeerConnection(fromId);
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+      const answer = await peerConnection.createAnswer();
+      await peerConnection.setLocalDescription(answer);
+      socket.emit('call-answer', { toId: fromId, answer });
+      addSystemMessage('Connected to voice call.');
+    });
+
+    socket.on('call-answer', async ({ answer }) => {
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+      addSystemMessage('Connected to voice call.');
+    });
+
+    socket.on('ice-candidate', async ({ candidate }) => {
+      if (peerConnection) await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+    });
+
+    socket.on('end-call', () => {
+      cleanupCall();
+      addSystemMessage('Call ended.');
+    });
+
+    document.getElementById('hangup-btn').onclick = function() {
+      if (callPartnerId) socket.emit('end-call', { toId: callPartnerId });
+      cleanupCall();
+      addSystemMessage('You ended the call.');
+    };
+
+    function cleanupCall() {
+      if (peerConnection) { peerConnection.close(); peerConnection = null; }
+      if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+      callPartnerId = null;
+      document.getElementById('call-btn').style.display = 'inline-block';
+      document.getElementById('hangup-btn').style.display = 'none';
+    }
+
+    function addSystemMessage(text) {                                                                                                        if (activeFriend) {
+        activeFriend.messages.push({ text, type: 'system' });
+        renderMessages();
+      }
+    }
+  </script>
+</body>
+</html>
