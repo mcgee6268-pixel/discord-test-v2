@@ -138,11 +138,12 @@
 
     <div id="messages"></div>
 
-    <div id="input-bar">
+          <div id="input-bar">
+      <input type="file" id="img-input" accept="image/*" style="display:none;" disabled>
+      <button id="img-btn" style="background:#3f4147; padding:0 14px;" disabled>📷</button>
       <input type="text" id="msg-input" placeholder="Message..." disabled>
       <button id="send-btn" disabled>Send</button>
     </div>
-  </div>
 
   <!-- Profile Picture Editor Modal -->
   <div class="modal-bg" id="pfp-modal">
@@ -318,48 +319,85 @@ div.onclick = () => selectFriend(f.id);
 list.appendChild(div);
 });
 }
-function selectFriend(id) {
-activeFriend = friends[id];
-document.getElementById('chat-title').innerText = '@ ' + activeFriend.username;
-document.getElementById('msg-input').disabled = false;
-document.getElementById('send-btn').disabled = false;
-document.getElementById('call-btn').disabled = false;
-renderFriends();
-renderMessages();
-}
+    function selectFriend(id) {
+      activeFriend = friends[id];
+      document.getElementById('chat-title').innerText = '@ ' + activeFriend.username;
+      document.getElementById('msg-input').disabled = false;
+      document.getElementById('send-btn').disabled = false;
+      document.getElementById('call-btn').disabled = false;
+      document.getElementById('img-input').disabled = false;
+      document.getElementById('img-btn').disabled = false;
+      renderFriends();
+      renderMessages();
+    }
+
 // --- TEXT CHAT ---
-document.getElementById('send-btn').onclick = sendMessage;
-document.getElementById('msg-input').onkeydown = (e) => { if (e.key === 'Enter') sendMessage(); };
-function sendMessage() {
-const input = document.getElementById('msg-input');
-const text = input.value.trim();
-if (!text || !activeFriend) return;
-socket.emit('private-message', { toId: activeFriend.id, text });
-activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text, type: 'me' });
-input.value = '';
-renderMessages();
-}
-socket.on('private-message', ({ fromId, fromName, fromAvatar, text }) => {
-if (!friends[fromId]) {
-friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
-renderFriends();
-}
-friends[fromId].messages.push({ sender: fromName, avatar: fromAvatar, text, type: 'them' });
-if (activeFriend && activeFriend.id === fromId) renderMessages();
-});
-function renderMessages() {
-const box = document.getElementById('messages');
-box.innerHTML = '';
-activeFriend.messages.forEach(m => {
-if (m.type === 'system') {
-const sys = document.createElement('div');
-sys.className = 'msg system';
-sys.innerText = m.text;
-box.appendChild(sys);
-return;
-}
-const row = document.createElement('div');
-row.className = 'msg-row ' + m.type;
+    document.getElementById('send-btn').onclick = sendMessage;
+    document.getElementById('msg-input').onkeydown = (e) => { if (e.key === 'Enter') sendMessage(); };
+
+    // Open phone camera roll / computer files when 📷 is clicked
+    document.getElementById('img-btn').onclick = () => {
+      if (activeFriend) document.getElementById('img-input').click();
+    };
+
+    // Compress & send photo from camera roll
+    document.getElementById('img-input').onchange = function(e) {
+      const file = e.target.files[0];
+      if (!file || !activeFriend) return;
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const img = new Image();
+        img.onload = function() {
+          const c = document.createElement('canvas');
+          const maxW = 600;
+          const scale = Math.min(1, maxW / img.width);
+          c.width = img.width * scale;
+          c.height = img.height * scale;
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const photoData = c.toDataURL('image/jpeg', 0.75);
+
+          socket.emit('private-message', { toId: activeFriend.id, text: '', image: photoData });
+          activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text: '', image: photoData, type: 'me' });
+          renderMessages();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    };
+
+    function sendMessage() {
+      const input = document.getElementById('msg-input');
+      const text = input.value.trim();
+      if (!text || !activeFriend) return;
+      socket.emit('private-message', { toId: activeFriend.id, text, image: null });
+      activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text, image: null, type: 'me' });
+      input.value = '';
+      renderMessages();
+    }
+
+    socket.on('private-message', ({ fromId, fromName, fromAvatar, text, image }) => {
+      if (!friends[fromId]) {
+        friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
+        renderFriends();
+      }
+      friends[fromId].messages.push({ sender: fromName, avatar: fromAvatar, text, image, type: 'them' });
+      if (activeFriend && activeFriend.id === fromId) renderMessages();
+    });
+
+    function renderMessages() {
+      const box = document.getElementById('messages');
+      box.innerHTML = '';
+      activeFriend.messages.forEach(m => {
+        if (m.type === 'system') {
+          const sys = document.createElement('div');
+          sys.className = 'msg system';
+          sys.innerText = m.text;
+          box.appendChild(sys);
+          return;
+        }
+        const row = document.createElement('div');
+        row.className = 'msg-row ' + m.type;
         const img = document.createElement('img');
         img.className = 'avatar-sm';
         img.src = m.avatar || '';
@@ -368,13 +406,23 @@ row.className = 'msg-row ' + m.type;
         const strong = document.createElement('strong');
         strong.innerText = m.sender + ': ';
         bubble.appendChild(strong);
-        bubble.appendChild(document.createTextNode(m.text));
+        if (m.text) bubble.appendChild(document.createTextNode(m.text));
+        if (m.image) {
+          const pic = document.createElement('img');
+          pic.src = m.image;
+          pic.style.maxWidth = '100%';
+          pic.style.borderRadius = '8px';
+          pic.style.marginTop = '6px';
+          pic.style.display = 'block';
+          bubble.appendChild(pic);
+        }
         row.appendChild(img);
         row.appendChild(bubble);
+        box.appendChild(row);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
 
-});
-box.scrollTop = box.scrollHeight;
-}
 // --- VOICE CALL + MUTE + SCREEN SHARE ---
 async function setupPeerConnection(partnerId) {
 callPartnerId = partnerId;

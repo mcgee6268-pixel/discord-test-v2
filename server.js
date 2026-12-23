@@ -39,14 +39,15 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('private-message', ({ toId, text }) => {
+   socket.on('private-message', ({ toId, text, image }) => {
     const sender = users[socket.id];
     if (sender) {
       io.to(toId).emit('private-message', {
         fromId: sender.id,
         fromName: sender.username,
         fromAvatar: sender.avatar,
-        text
+        text,
+        image
       });
     }
   });
