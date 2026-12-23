@@ -58,10 +58,20 @@
     .modal-card h3 { color: white; margin-bottom: 10px; }
     .modal-card p { font-size: 14px; color: #b5bac1; margin-bottom: 14px; line-height: 1.5; }
     #pfp-canvas { width: 120px; height: 120px; border-radius: 50%; border: 3px solid #5865f2; margin: 10px auto; display: block; }
+        #back-btn { display: none; width: auto; margin: 0 10px 0 0; padding: 6px 12px; background: #3f4147; font-size: 16px; }
+
     @media (max-width: 680px) {
-      body { flex-direction: column; }
-      #sidebar { width: 100%; max-height: 38vh; border-right: none; border-bottom: 2px solid #1e1f22; }
+      #sidebar { width: 100%; height: 100vh; max-height: none; border-right: none; border-bottom: none; }
+      #chat-area { display: none; width: 100%; height: 100vh; }
+      body.mobile-chat-open #sidebar { display: none; }
+      body.mobile-chat-open #chat-area { display: flex; }
+      #back-btn { display: inline-block; }
+      #chat-header { padding: 10px 12px; }
+      #input-bar { padding: 10px; gap: 6px; }
+      #img-btn { padding: 0 12px !important; }
+      #send-btn { padding: 0 14px !important; }
     }
+
   </style>
 </head>
 <body>
@@ -107,7 +117,13 @@
 
   <div id="chat-area">
     <div id="chat-header">
-      <span id="chat-title">Select a friend to start chatting</span>
+          <div id="chat-header">
+      <div style="display:flex; align-items:center; min-width:0;">
+        <button id="back-btn">←</button>
+        <span id="chat-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Select a friend to start chatting</span>
+      </div>
+      <div id="call-controls">
+
       <div id="call-controls">
         <button id="call-btn" disabled>📞 Call</button>
         <button id="mute-btn">🎤 Mute</button>
@@ -315,17 +331,23 @@ div.onclick = () => selectFriend(f.id);
 list.appendChild(div);
 });
 }
-function selectFriend(id) {
-activeFriend = friends[id];
-document.getElementById('chat-title').innerText = '@ ' + activeFriend.username;
-document.getElementById('msg-input').disabled = false;
-document.getElementById('send-btn').disabled = false;
-document.getElementById('call-btn').disabled = false;
-document.getElementById('img-input').disabled = false;
-document.getElementById('img-btn').disabled = false;
-renderFriends();
-renderMessages();
-}
+    document.getElementById('back-btn').onclick = function() {
+      document.body.classList.remove('mobile-chat-open');
+    };
+
+    function selectFriend(id) {
+      activeFriend = friends[id];
+      document.body.classList.add('mobile-chat-open');
+      document.getElementById('chat-title').innerText = '@ ' + activeFriend.username;
+      document.getElementById('msg-input').disabled = false;
+      document.getElementById('send-btn').disabled = false;
+      document.getElementById('call-btn').disabled = false;
+      document.getElementById('img-input').disabled = false;
+      document.getElementById('img-btn').disabled = false;
+      renderFriends();
+      renderMessages();
+    }
+
 document.getElementById('send-btn').onclick = sendMessage;
 document.getElementById('msg-input').onkeydown = (e) => { if (e.key === 'Enter') sendMessage(); };
 document.getElementById('img-btn').onclick = () => {
