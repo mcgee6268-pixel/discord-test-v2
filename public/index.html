@@ -102,11 +102,12 @@
       <button id="join-btn">Join MiniCord</button>
     </div>
 
-    <div class="box" id="invite-box" style="display:none;">
+        <div class="box" id="invite-box" style="display:none;">
       <h4 style="font-size:13px; color:#949ba4;">YOUR FRIEND LINK</h4>
       <input type="text" id="invite-link" readonly>
       <button id="copy-btn">Copy Invite Link</button>
     </div>
+
 
     <h4 style="font-size:12px; color:#949ba4; letter-spacing:0.5px;">DIRECT MESSAGES</h4>
     <div id="friends-list"></div>
@@ -271,24 +272,55 @@ navigator.clipboard.writeText(window.location.origin);
 alert('Website link copied! Share it with everyone.');
 };
 // --- LOGIN & FRIENDS ---
-const urlParams = new URLSearchParams(window.location.search);
-const pendingInvite = urlParams.get('invite');
-document.getElementById('join-btn').onclick = function() {
-const name = document.getElementById('username-input').value.trim();
-if (!name) return alert('Type a username first!');
-if (!document.getElementById('pfp-upload').files.length) drawDefaultPfp('#5865f2');
-socket.emit('register', { username: name, avatar: currentAvatarData });
-};
-socket.on('registered', (profile) => {
-myProfile = profile;
-document.getElementById('login-box').style.display = 'none';
-document.getElementById('invite-box').style.display = 'block';
-document.getElementById('user-dock').style.display = 'flex';
-document.getElementById('dock-avatar').src = profile.avatar;
-document.getElementById('dock-name').innerText = profile.username;
-document.getElementById('invite-link').value = window.location.origin + '/?invite=' + profile.friendCode;
-if (pendingInvite) socket.emit('add-friend-by-code', pendingInvite);
-});
+    const urlParams = new URLSearchParams(window.location.search);
+    const pendingInvite = urlParams.get('invite');
+
+    document.getElementById('join-btn').onclick = function() {
+      const name = document.getElementById('username-input').value.trim();
+      if (!name) return alert('Type a username first!');
+      if (!document.getElementById('pfp-upload').files.length) drawDefaultPfp('#5865f2');
+      const savedCode = sessionStorage.getItem('minicord_code');
+      socket.emit('register', { username: name, avatar: currentAvatarData, savedCode });
+    };
+
+    socket.on('registered', (profile) => {
+      myProfile = profile;
+      sessionStorage.setItem('minicord_code', profile.friendCode);
+      document.getElementById('login-box').style.display = 'none';
+      document.getElementById('invite-box').style.display = 'block';
+      document.getElementById('user-dock').style.display = 'flex';
+      document.getElementById('dock-avatar').src = profile.avatar;
+      document.getElementById('dock-name').innerText = profile.username;
+      document.getElementById('invite-link').value = window.location.origin + '/?invite=' + profile.friendCode;
+      if (pendingInvite) {
+        setTimeout(() => socket.emit('add-friend-by-code', pendingInvite), 400);
+      }
+    });
+
+    document.getElementById('manual-add-btn').onclick = function() {
+      let val = document.getElementById('manual-code-input').value.trim();
+      if (!val) return;
+      if (val.includes('invite=')) val = val.split('invite=')[1];
+      socket.emit('add-friend-by-code', val);
+      document.getElementById('manual-code-input').value = '';
+    };
+
+    socket.on('friend-error', (msg) => alert(msg));
+
+    document.getElementById('copy-btn').onclick = function() {
+      const copyText = document.getElementById('invite-link');
+      copyText.select();
+      navigator.clipboard.writeText(copyText.value);
+      alert('Invite link copied! Keep this tab open while your friend joins.');
+    };
+
+    socket.on('friend-added', (friend) => {
+      if (!friends[friend.id]) {
+        friends[friend.id] = { ...friend, messages: [] };
+        renderFriends();
+      }
+    });
+
 document.getElementById('copy-btn').onclick = function() {
 const copyText = document.getElementById('invite-link');
 copyText.select();

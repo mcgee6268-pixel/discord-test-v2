@@ -5,7 +5,7 @@ const { Server } = require('socket.io');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 5e6 }); // Allows profile pictures up to 5MB
+const io = new Server(server, { maxHttpBufferSize: 5e6 });
 
 app.get('/', (req, res) => {
   res.setHeader('Content-Type', 'text/html');
@@ -17,29 +17,30 @@ app.use(express.static(path.join(__dirname, 'public')));
 const users = {};
 
 io.on('connection', (socket) => {
-  socket.on('register', ({ username, avatar }) => {
-    const friendCode = `${username}-${Math.floor(1000 + Math.random() * 9000)}`;
+  socket.on('register', ({ username, avatar, savedCode }) => {
+    // Reuse their existing friend code if they refreshed!
+    const friendCode = savedCode || `${username.replace(/\s+/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
     users[socket.id] = { id: socket.id, username, avatar, friendCode };
     socket.emit('registered', users[socket.id]);
   });
 
-  socket.on('update-avatar', (avatar) => {
-    if (users[socket.id]) {
-      users[socket.id].avatar = avatar;
-      io.emit('friend-updated', { id: socket.id, avatar });
-    }
-  });
-
   socket.on('add-friend-by-code', (code) => {
-    const targetUser = Object.values(users).find(u => u.friendCode === code);
+    if (!code) return;
+    const cleanCode = code.trim().toLowerCase();
+    const targetUser = Object.values(users).find(u => u.friendCode.toLowerCase() === cleanCode);
     const sender = users[socket.id];
-    if (targetUser && sender && targetUser.id !== sender.id) {
+
+    if (!targetUser) {
+      socket.emit('friend-error', 'Friend is offline or code not found! Make sure they have MiniCord open.');
+      return;
+    }
+    if (sender && targetUser.id !== sender.id) {
       socket.emit('friend-added', targetUser);
       io.to(targetUser.id).emit('friend-added', sender);
     }
   });
 
-   socket.on('private-message', ({ toId, text, image }) => {
+  socket.on('private-message', ({ toId, text, image }) => {
     const sender = users[socket.id];
     if (sender) {
       io.to(toId).emit('private-message', {
@@ -52,7 +53,6 @@ io.on('connection', (socket) => {
     }
   });
 
-  // WebRTC Voice & Screen Share Signaling
   socket.on('call-offer', ({ toId, offer }) => {
     const sender = users[socket.id];
     if (sender) {
@@ -88,5 +88,5 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`MiniCord Cinema Server running on port ${PORT}`);
+  console.log(`MiniCord Server running on port ${PORT}`);
 });
