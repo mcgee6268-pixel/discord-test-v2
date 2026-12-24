@@ -160,7 +160,33 @@
         <div class="dot" style="background:#5865f2;" onclick="drawDefaultPfp('#5865f2')"></div>
         <div class="dot" style="background:#23a559;" onclick="drawDefaultPfp('#23a559')"></div>
         <div class="dot" style="background:#da373c;" onclick="drawDefaultPfp('#da373c')"></div>
- ```html
+
+cat << 'EOF' >> public/index.html
+  <div class="modal-bg" id="pfp-modal">
+    <div class="modal-card">
+      <h3>🎨 Profile Picture Editor</h3>
+      <canvas id="pfp-canvas" width="200" height="200"></canvas>
+      <div class="color-dots" style="margin-bottom:10px;">
+        <div class="dot" style="background:#5865f2;" onclick="drawDefaultPfp('#5865f2')"></div>
+        <div class="dot" style="background:#23a559;" onclick="drawDefaultPfp('#23a559')"></div>
+        <div class="dot" style="background:#da373c;" onclick="drawDefaultPfp('#da373c')"></div>
+        <div class="dot" style="background:#f0b232;" onclick="drawDefaultPfp('#f0b232')"></div>
+        <div class="dot" style="background:#eb459e;" onclick="drawDefaultPfp('#eb459e')"></div>
+      </div>
+      <input type="file" id="pfp-upload" accept="image/*" style="font-size:12px;">
+      <button id="save-pfp-btn">Save Avatar</button>
+      <button onclick="document.getElementById('pfp-modal').style.display='none'" style="background:#383a40;">Cancel</button>
+    </div>
+  </div>
+  <div class="modal-bg" id="credits-modal">
+    <div class="modal-card">
+      <h3>🎬 MiniCord Credits</h3>
+      <p><strong>Created &amp; Built By:</strong> You!<br><strong>Features:</strong> Friend Invite Links, Camera Roll Photos, Live Voice Calling, Screen Sharing &amp; Custom Avatars.</p>
+      <button id="share-app-btn" style="background:#23a559;">📋 Copy App Link to Share</button>
+      <button onclick="document.getElementById('credits-modal').style.display='none'" style="background:#383a40;">Close</button>
+    </div>
+  </div>
+  <audio id="remote-audio" autoplay></audio>
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
@@ -196,7 +222,7 @@
       ctx.font = 'bold 95px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(nameVal[0].toUpperCase(), 100, 108);
+      ctx.fillText(nameVal.charAt(0).toUpperCase(), 100, 108);
       currentAvatarData = canvas.toDataURL('image/jpeg', 0.8);
     }
     drawDefaultPfp('#5865f2');
@@ -211,7 +237,7 @@
     };
 
     document.getElementById('pfp-upload').onchange = function(e) {
-      const file = e.target.files[0];
+      const file = e.target.files.item(0);
       if (!file) return;
       const reader = new FileReader();
       reader.onload = function(event) {
@@ -293,7 +319,7 @@
     document.getElementById('manual-add-btn').onclick = function() {
       let val = document.getElementById('manual-code-input').value.trim();
       if (!val) return;
-      if (val.includes('invite=')) val = val.split('invite=')[1];
+      if (val.includes('invite=')) val = val.split('invite=').pop();
       socket.emit('add-friend-by-code', val);
       document.getElementById('manual-code-input').value = '';
     };
@@ -302,7 +328,7 @@
 
     socket.on('friend-added', (friend) => {
       if (!friends[friend.id]) {
-        friends[friend.id] = { ...friend, messages: [] };
+        friends[friend.id] = { ...friend, messages: new Array() };
         renderFriends();
       }
     });
@@ -358,7 +384,7 @@
     };
 
     document.getElementById('img-input').onchange = function(e) {
-      const file = e.target.files[0];
+      const file = e.target.files.item(0);
       if (!file || !activeFriend) return;
       const reader = new FileReader();
       reader.onload = function(event) {
@@ -370,42 +396,39 @@
           c.height = img.height * scale;
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
           const photoData = c.toDataURL('image/jpeg', 0.75);
-          socket.emit('private-message', { toId: activeFriend.id, text: '', image: photoData });
-          activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text: '', image: photoData, type: 'me' });
-          renderMessages();
-        };
-        img.src = event.target.result;
-      };
-      reader.readAsDataURL(file);
-      e.target.value = '';
-    };
-
-    function sendMessage() {
-      const input = document.getElementById('msg-input');
-      const text = input.value.trim();
-      if (!text || !activeFriend) return;
-      socket.emit('private-message', { toId: activeFriend.id, text, image: null });
-      activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text, image: null, type: 'me' });
-      input.value = '';
-      renderMessages();
-    }
-
-    socket.on('private-message', ({ fromId, fromName, fromAvatar, text, image }) => {
-      if (!friends[fromId]) {
-        friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
-        renderFriends();
-      }
-      friends[fromId].messages.push({ sender: fromName, avatar: fromAvatar, text, image, type: 'them' });
-      if (activeFriend && activeFriend.id === fromId) renderMessages();
-    });
-
-    function renderMessages() {
-      const box = document.getElementById('messages');
-      box.innerHTML = '';
-      activeFriend.messages.forEach(m => {
-        if (m.type === 'system') {
-          const sys = document.createElement('div');
-          sys.className = 'msg system';
+socket.emit('private-message', { toId: activeFriend.id, text: '', image: photoData });
+activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text: '', image: photoData, type: 'me' });
+renderMessages();
+};
+img.src = event.target.result;
+};
+reader.readAsDataURL(file);
+e.target.value = '';
+};
+function sendMessage() {
+const input = document.getElementById('msg-input');
+const text = input.value.trim();
+if (!text || !activeFriend) return;
+socket.emit('private-message', { toId: activeFriend.id, text, image: null });
+activeFriend.messages.push({ sender: myProfile.username, avatar: myProfile.avatar, text, image: null, type: 'me' });
+input.value = '';
+renderMessages();
+}
+socket.on('private-message', ({ fromId, fromName, fromAvatar, text, image }) => {
+if (!friends[fromId]) {
+friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: new Array() };
+renderFriends();
+}
+friends[fromId].messages.push({ sender: fromName, avatar: fromAvatar, text, image, type: 'them' });
+if (activeFriend && activeFriend.id === fromId) renderMessages();
+});
+function renderMessages() {
+const box = document.getElementById('messages');
+box.innerHTML = '';
+activeFriend.messages.forEach(m => {
+if (m.type === 'system') {
+const sys = document.createElement('div');
+sys.className = 'msg system';
 sys.innerText = m.text;
 box.appendChild(sys);
 return;
@@ -436,187 +459,3 @@ box.appendChild(row);
 });
 box.scrollTop = box.scrollHeight;
 }
-function playRingBeep() {
-try {
-const AudioCtx = window.AudioContext || window.webkitAudioContext;
-const ctx = new AudioCtx();
-const osc = ctx.createOscillator();
-const gain = ctx.createGain();
-osc.type = 'sine';
-osc.frequency.setValueAtTime(523.25, ctx.currentTime);
-osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.18);
-gain.gain.setValueAtTime(0.15, ctx.currentTime);
-gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-osc.connect(gain);
-gain.connect(ctx.destination);
-osc.start();
-osc.stop(ctx.currentTime + 0.45);
-} catch (e) {}
-}
-function startRingtone() {
-stopRingtone();
-playRingBeep();
-ringtoneTimer = setInterval(playRingBeep, 2000);
-}
-function stopRingtone() {
-if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
-}
-async function setupPeerConnection(partnerId) {
-callPartnerId = partnerId;
-localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-peerConnection = new RTCPeerConnection(rtcConfig);
-localAudioStream.getTracks().forEach(track => peerConnection.addTrack(track, localAudioStream));
-peerConnection.ontrack = (event) => {
-if (event.track.kind === 'audio') {
-document.getElementById('remote-audio').srcObject = event.streams[0];
-} else if (event.track.kind === 'video') {
-document.getElementById('screen-video').srcObject = event.streams[0];
-document.getElementById('stage-area').style.display = 'flex';
-}
-};
-peerConnection.onicecandidate = (event) => {
-if (event.candidate) socket.emit('ice-candidate', { toId: partnerId, candidate: event.candidate });
-};
-document.getElementById('call-btn').style.display = 'none';
-document.getElementById('mute-btn').style.display = 'inline-block';
-document.getElementById('screen-btn').style.display = 'inline-block';
-document.getElementById('hangup-btn').style.display = 'inline-block';
-}
-document.getElementById('call-btn').onclick = async function() {
-if (!activeFriend) return;
-try {
-await setupPeerConnection(activeFriend.id);
-const offer = await peerConnection.createOffer();
-await peerConnection.setLocalDescription(offer);
-socket.emit('call-offer', { toId: activeFriend.id, offer });
-addSystemMessage('📞 Ringing ' + activeFriend.username + '...');
-} catch (err) {
-alert('Microphone blocked: ' + err.message);
-}
-};
-socket.on('call-offer', async ({ fromId, fromName, fromAvatar, offer }) => {
-if (peerConnection) {
-await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-const answer = await peerConnection.createAnswer();
-await peerConnection.setLocalDescription(answer);
-socket.emit('call-answer', { toId: fromId, answer });
-return;
-}
-incomingCallData = { fromId, fromName, fromAvatar, offer };
-document.getElementById('incoming-call-text').innerText = '📞 ' + fromName + ' is calling...';
-document.getElementById('incoming-call-bar').style.display = 'flex';
-startRingtone();
-});
-document.getElementById('accept-call-btn').onclick = async function() {
-stopRingtone();
-if (!incomingCallData) return;
-const { fromId, fromName, fromAvatar, offer } = incomingCallData;
-incomingCallData = null;
-document.getElementById('incoming-call-bar').style.display = 'none';
-if (!friends[fromId]) {
-friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
-renderFriends();
-}
-selectFriend(fromId);
-await setupPeerConnection(fromId);
-await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-const answer = await peerConnection.createAnswer();
-await peerConnection.setLocalDescription(answer);
-socket.emit('call-answer', { toId: fromId, answer });
-addSystemMessage('🔊 Connected to voice call!');
-};
-document.getElementById('decline-call-btn').onclick = function() {
-stopRingtone();
-if (incomingCallData) {
-socket.emit('end-call', { toId: incomingCallData.fromId });
-incomingCallData = null;
-}
-document.getElementById('incoming-call-bar').style.display = 'none';
-};
-socket.on('call-answer', async ({ answer }) => {
-await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
-addSystemMessage('🔊 Connected to voice call!');
-});
-socket.on('ice-candidate', async ({ candidate }) => {
-if (peerConnection) {
-try { await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)); } catch (e) {}
-}
-});
-document.getElementById('mute-btn').onclick = function() {
-if (!localAudioStream) return;
-isMuted = !isMuted;
-localAudioStream.getAudioTracks().forEach(t => t.enabled = !isMuted);
-const btn = document.getElementById('mute-btn');
-btn.innerText = isMuted ? '🔇 Unmute' : '🎤 Mute';
-btn.classList.toggle('muted', isMuted);
-};
-document.getElementById('screen-btn').onclick = async function() {
-if (!peerConnection || !callPartnerId) return;
-const btn = document.getElementById('screen-btn');
-if (!localScreenStream) {
-try {
-localScreenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-const videoTrack = localScreenStream.getVideoTracks()[0];
-screenSender = peerConnection.addTrack(videoTrack, localScreenStream);
-const offer = await peerConnection.createOffer();
-await peerConnection.setLocalDescription(offer);
-socket.emit('call-offer', { toId: callPartnerId, offer });
-socket.emit('screen-state', { toId: callPartnerId, sharing: true });
-document.getElementById('screen-video').srcObject = localScreenStream;
-document.getElementById('stage-area').style.display = 'flex';
-btn.innerText = '🛑 Stop Sharing';
-btn.classList.add('sharing');
-videoTrack.onended = () => stopScreenShare();
-} catch (err) {
-alert('Screen share cancelled or not supported on this device.');
-}
-} else {
-stopScreenShare();
-}
-};
-function stopScreenShare() {
-if (localScreenStream) { localScreenStream.getTracks().forEach(t => t.stop()); localScreenStream = null; }
-if (screenSender && peerConnection) { peerConnection.removeTrack(screenSender); screenSender = null; }
-if (callPartnerId) socket.emit('screen-state', { toId: callPartnerId, sharing: false });
-document.getElementById('stage-area').style.display = 'none';
-const btn = document.getElementById('screen-btn');
-btn.innerText = '🖥️ Share Screen';
-btn.classList.remove('sharing');
-}
-socket.on('screen-state', ({ sharing }) => {
-document.getElementById('stage-area').style.display = sharing ? 'flex' : 'none';
-});
-socket.on('end-call', () => {
-cleanupCall();
-addSystemMessage('Call ended.');
-});
-document.getElementById('hangup-btn').onclick = function() {
-if (callPartnerId) socket.emit('end-call', { toId: callPartnerId });
-cleanupCall();
-addSystemMessage('You ended the call.');
-};
-function cleanupCall() {
-stopRingtone();
-document.getElementById('incoming-call-bar').style.display = 'none';
-stopScreenShare();
-if (peerConnection) { peerConnection.close(); peerConnection = null; }
-if (localAudioStream) { localAudioStream.getTracks().forEach(t => t.stop()); localAudioStream = null; }
-callPartnerId = null;
-isMuted = false;
-document.getElementById('call-btn').style.display = 'inline-block';
-document.getElementById('mute-btn').style.display = 'none';
-document.getElementById('mute-btn').innerText = '🎤 Mute';
-document.getElementById('mute-btn').classList.remove('muted');
-document.getElementById('screen-btn').style.display = 'none';
-document.getElementById('hangup-btn').style.display = 'none';
-}
-function addSystemMessage(text) {
-if (activeFriend) {
-activeFriend.messages.push({ text, type: 'system' });
-renderMessages();
-}
-}
-
-</script>
-   </body>
-   </html>
