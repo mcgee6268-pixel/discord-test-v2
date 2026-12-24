@@ -222,7 +222,7 @@ cat << 'EOF' >> public/index.html
       ctx.font = 'bold 95px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(nameVal[0].toUpperCase(), 100, 108);
+      ctx.fillText(nameVal.charAt(0).toUpperCase(), 100, 108);
       currentAvatarData = canvas.toDataURL('image/jpeg', 0.8);
     }
     drawDefaultPfp('#5865f2');
@@ -237,7 +237,7 @@ cat << 'EOF' >> public/index.html
     };
 
     document.getElementById('pfp-upload').onchange = function(e) {
-      const file = e.target.files[0];
+      const file = e.target.files.item(0);
       if (!file) return;
       const reader = new FileReader();
       reader.onload = function(event) {
@@ -384,7 +384,7 @@ cat << 'EOF' >> public/index.html
     };
 
     document.getElementById('img-input').onchange = function(e) {
-      const file = e.target.files[0];
+      const file = e.target.files.item(0);
       if (!file || !activeFriend) return;
       const reader = new FileReader();
       reader.onload = function(event) {
