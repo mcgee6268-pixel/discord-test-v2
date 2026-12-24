@@ -156,11 +156,32 @@
     <div class="modal-card">
       <h3>🎨 Profile Picture Editor</h3>
       <canvas id="pfp-canvas" width="200" height="200"></canvas>
-      <div class="color-dots" style="margin-bottom:10px;">
+            <div class="color-dots" style="margin-bottom:10px;">
         <div class="dot" style="background:#5865f2;" onclick="drawDefaultPfp('#5865f2')"></div>
         <div class="dot" style="background:#23a559;" onclick="drawDefaultPfp('#23a559')"></div>
         <div class="dot" style="background:#da373c;" onclick="drawDefaultPfp('#da373c')"></div>
- ```html
+        <div class="dot" style="background:#f0b232;" onclick="drawDefaultPfp('#f0b232')"></div>
+        <div class="dot" style="background:#eb459e;" onclick="drawDefaultPfp('#eb459e')"></div>
+      </div>
+      <input type="file" id="pfp-upload" accept="image/*" style="font-size:12px;">
+      <button id="save-pfp-btn">Save Avatar</button>
+      <button onclick="document.getElementById('pfp-modal').style.display='none'" style="background:#383a40;">Cancel</button>
+    </div>
+  </div>
+  <div class="modal-bg" id="credits-modal">
+    <div class="modal-card">
+      <h3>🎬 MiniCord Credits</h3>
+      <p>
+        <strong>Created &amp; Built By:</strong> You! 🚀<br>
+        <strong>Features:</strong> Instant Friend Invite Links, Camera Roll Photos, Live Voice Calling, Screen Sharing &amp; Custom Avatars.
+      </p>
+      <button id="share-app-btn" style="background:#23a559;">📋 Copy App Link to Share</button>
+      <button onclick="document.getElementById('credits-modal').style.display='none'" style="background:#383a40;">Close</button>
+    </div>
+  </div>
+
+  <audio id="remote-audio" autoplay></audio>
+
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
