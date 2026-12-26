@@ -617,7 +617,7 @@ if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
             video: { facingMode: 'user' },
             audio: false
           });
-          const camTrack = localCamStream.getVideoTracks().item(0);
+          const camTrack = localCamStream.getVideoTracks().at(0);
           camSender = peerConnection.addTrack(camTrack, localCamStream);
 
           const offer = await peerConnection.createOffer();
@@ -668,14 +668,14 @@ if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
             },
             audio: false
           });
-          const videoTrack = localScreenStream.getVideoTracks().item(0);
+          const videoTrack = localScreenStream.getVideoTracks().at(0);
           if ('contentHint' in videoTrack) videoTrack.contentHint = 'motion';
           screenSender = peerConnection.addTrack(videoTrack, localScreenStream);
 
           const params = screenSender.getParameters();
           if (!params.encodings) params.encodings = [{}];
-          params.encodings.item(0).maxBitrate = 6000000;
-          params.encodings.item(0).maxFramerate = 60;
+          params.encodings.at(0).maxBitrate = 6000000;
+          params.encodings.at(0).maxFramerate = 60;
           await screenSender.setParameters(params).catch(() => {});
 
           const offer = await peerConnection.createOffer();
