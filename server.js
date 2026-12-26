@@ -73,8 +73,8 @@ io.on('connection', (socket) => {
     io.to(toId).emit('ice-candidate', { fromId: socket.id, candidate });
   });
 
-  socket.on('screen-state', ({ toId, sharing }) => {
-    io.to(toId).emit('screen-state', { sharing });
+    socket.on('media-state', ({ toId, kind, active }) => {
+    io.to(toId).emit('media-state', { kind, active });
   });
 
   socket.on('end-call', ({ toId }) => {

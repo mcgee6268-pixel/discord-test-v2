@@ -6,7 +6,7 @@
   <title>MiniCord</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
-    body { display: flex; height: 100vh; background: #313338; color: #dbdee1; overflow: hidden; }
+    body { display: flex; height: 100dvh; background: #313338; color: #dbdee1; overflow: hidden; }
     #sidebar { width: 270px; background: #2b2d31; display: flex; flex-direction: column; padding: 15px; flex-shrink: 0; border-right: 1px solid #1e1f22; }
     .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .brand h2 { color: white; font-size: 18px; }
@@ -41,9 +41,12 @@
     #screen-btn { background: #5865f2; display: none; }
     #screen-btn.sharing { background: #f0b232; color: #1e1f22; }
     #hangup-btn { background: #da373c; display: none; }
-    #stage-area { display: none; background: #111214; padding: 12px; border-bottom: 2px solid #1e1f22; flex-direction: column; align-items: center; }
-    #screen-video { width: 100%; max-height: 45vh; border-radius: 8px; background: black; object-fit: contain; }
-    #stage-label { font-size: 12px; color: #23a559; margin-top: 6px; font-weight: bold; }
+   #cam-btn { background: #5865f2; display: none; }
+#cam-btn.active-cam { background: #23a559; }
+#stage-area { display: none; background: #111214; padding: 10px; border-bottom: 2px solid #1e1f22; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+.video-box { display: none; flex-direction: column; align-items: center; max-width: 100%; }
+.video-box video { width: 100%; max-height: 36vh; border-radius: 8px; background: black; object-fit: contain; }
+.video-label { font-size: 11px; color: #23a559; margin-top: 4px; font-weight: bold; }
     #messages { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
     .msg-row { display: flex; align-items: flex-start; gap: 10px; max-width: 80%; }
     .msg-row.me { align-self: flex-end; flex-direction: row-reverse; }
@@ -59,19 +62,20 @@
     .modal-card p { font-size: 14px; color: #b5bac1; margin-bottom: 14px; line-height: 1.5; }
     #pfp-canvas { width: 120px; height: 120px; border-radius: 50%; border: 3px solid #5865f2; margin: 10px auto; display: block; }
     #back-btn { display: none; width: auto; margin: 0 10px 0 0; padding: 6px 12px; background: #3f4147; font-size: 16px; }
-    @media (max-width: 680px) {
-      #sidebar { width: 100%; height: 100vh; max-height: none; border-right: none; border-bottom: none; }
-      #chat-area { display: none; width: 100%; height: 100vh; }
-      body.mobile-chat-open #sidebar { display: none; }
-      body.mobile-chat-open #chat-area { display: flex; }
-      #back-btn { display: inline-block; }
-      #chat-header { padding: 10px 12px; justify-content: space-between; width: 100%; }
-      #call-controls { margin-left: auto; justify-content: flex-end; }
-      #input-bar { padding: 10px 12px; gap: 8px; justify-content: center; align-items: center; max-width: 520px; width: 100%; margin: 0 auto; }
-      #send-btn { order: 1; padding: 9px 14px !important; }
-      #msg-input { order: 2; flex: 1; }
-      #img-btn { order: 3; padding: 9px 12px !important; }
-    }
+   @media (max-width: 680px) {
+  #sidebar { width: 100%; height: 100dvh; max-height: none; border-right: none; border-bottom: none; }
+  #chat-area { display: none; width: 100%; height: 100dvh; }
+  body.mobile-chat-open #sidebar { display: none; }
+  body.mobile-chat-open #chat-area { display: flex; }
+  #back-btn { display: inline-block; }
+  #chat-header { padding: 8px 10px; justify-content: space-between; width: 100%; }
+  #call-controls { margin-left: auto; justify-content: flex-end; gap: 4px; }
+  #call-controls button { padding: 6px 9px; font-size: 12px; }
+  #input-bar { padding: 8px 10px calc(10px + env(safe-area-inset-bottom)) 10px; gap: 6px; justify-content: center; align-items: center; width: 100%; }
+  #send-btn { order: 1; padding: 9px 12px !important; }
+  #msg-input { order: 2; flex: 1; min-width: 0; }
+  #img-btn { order: 3; padding: 9px 11px !important; }
+}
   </style>
 </head>
 <body>
@@ -121,12 +125,13 @@
         <button id="back-btn">←</button>
         <span id="chat-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Select a friend to start chatting</span>
       </div>
-      <div id="call-controls">
-        <button id="call-btn" disabled>📞 Call</button>
-        <button id="mute-btn">🎤 Mute</button>
-        <button id="screen-btn">🖥️ Share Screen</button>
-        <button id="hangup-btn">End Call</button>
-      </div>
+         <div id="call-controls">
+     <button id="call-btn" disabled>📞 Call</button>
+     <button id="mute-btn">🎤 Mute</button>
+     <button id="cam-btn">📹 Camera</button>
+     <button id="screen-btn">🖥️ Screen</button>
+     <button id="hangup-btn">End</button>
+   </div>
     </div>
 
     <div id="stage-area">
@@ -190,8 +195,10 @@
     const friends = {};
     let peerConnection = null;
     let localAudioStream = null;
-    let localScreenStream = null;
-    let screenSender = null;
+     let localCamStream = null;
+ let camSender = null;
+ let localScreenStream = null;
+ let screenSender = null;
     let callPartnerId = null;
     let isMuted = false;
     let incomingCallData = null;
@@ -482,130 +489,224 @@ ringtoneTimer = setInterval(playRingBeep, 2000);
 function stopRingtone() {
 if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
 }
-async function setupPeerConnection(partnerId) {
-callPartnerId = partnerId;
-localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-peerConnection = new RTCPeerConnection(rtcConfig);
-localAudioStream.getTracks().forEach(track => peerConnection.addTrack(track, localAudioStream));
-peerConnection.ontrack = (event) => {
-if (event.track.kind === 'audio') {
-document.getElementById('remote-audio').srcObject = event.streams[0];
-} else if (event.track.kind === 'video') {
-document.getElementById('screen-video').srcObject = event.streams[0];
-document.getElementById('stage-area').style.display = 'flex';
+ function updateStageVisibility() {
+      const s = document.getElementById('screen-box').style.display === 'flex';
+      const r = document.getElementById('remote-cam-box').style.display === 'flex';
+      const l = document.getElementById('local-cam-box').style.display === 'flex';
+      document.getElementById('stage-area').style.display = (s || r || l) ? 'flex' : 'none';
+    }
+
+    async function setupPeerConnection(partnerId) {
+      callPartnerId = partnerId;
+      localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      peerConnection = new RTCPeerConnection(rtcConfig);
+      localAudioStream.getTracks().forEach(track => peerConnection.addTrack(track, localAudioStream));
+
+      peerConnection.ontrack = (event) => {
+        const stream = event.streams[0];
+        if (event.track.kind === 'audio') {
+          document.getElementById('remote-audio').srcObject = stream;
+        } else if (event.track.kind === 'video') {
+          // First incoming video goes to Friend Camera; second goes to Screen Share
+          const camVid = document.getElementById('remote-cam-video');
+          const scrVid = document.getElementById('screen-video');
+          if (!camVid.srcObject || camVid.srcObject.id === stream.id) {
+            camVid.srcObject = stream;
+            document.getElementById('remote-cam-box').style.display = 'flex';
+          } else {
+            scrVid.srcObject = stream;
+            document.getElementById('screen-box').style.display = 'flex';
+          }
+          updateStageVisibility();
+        }
+      };
+
+      peerConnection.onicecandidate = (event) => {
+        if (event.candidate) socket.emit('ice-candidate', { toId: partnerId, candidate: event.candidate });
+      };
+
+      document.getElementById('call-btn').style.display = 'none';
+      document.getElementById('mute-btn').style.display = 'inline-block';
+      document.getElementById('cam-btn').style.display = 'inline-block';
+      document.getElementById('screen-btn').style.display = 'inline-block';
+      document.getElementById('hangup-btn').style.display = 'inline-block';
+    }
+
+    document.getElementById('call-btn').onclick = async function() {
+      if (!activeFriend) return;
+      try {
+        await setupPeerConnection(activeFriend.id);
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+        socket.emit('call-offer', { toId: activeFriend.id, offer });
+        addSystemMessage('📞 Ringing ' + activeFriend.username + '...');
+      } catch (err) {
+        alert('Microphone blocked: ' + err.message);
+      }
+    };
+
+    socket.on('call-offer', async ({ fromId, fromName, fromAvatar, offer }) => {
+      if (peerConnection) {
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        socket.emit('call-answer', { toId: fromId, answer });
+        return;
+      }
+      incomingCallData = { fromId, fromName, fromAvatar, offer };
+      document.getElementById('incoming-call-text').innerText = '📞 ' + fromName + ' is calling...';
+      document.getElementById('incoming-call-bar').style.display = 'flex';
+      startRingtone();
+    });
+
+    document.getElementById('accept-call-btn').onclick = async function() {
+      stopRingtone();
+      if (!incomingCallData) return;
+      const { fromId, fromName, fromAvatar, offer } = incomingCallData;
+      incomingCallData = null;
+      document.getElementById('incoming-call-bar').style.display = 'none';
+      if (!friends[fromId]) {
+        friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
+        renderFriends();
+      }
+      selectFriend(fromId);
+      await setupPeerConnection(fromId);
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+      const answer = await peerConnection.createAnswer();
+      await peerConnection.setLocalDescription(answer);
+      socket.emit('call-answer', { toId: fromId, answer });
+      addSystemMessage('🔊 Connected to voice call!');
+    };
+
+    document.getElementById('decline-call-btn').onclick = function() {
+      stopRingtone();
+      if (incomingCallData) {
+        socket.emit('end-call', { toId: incomingCallData.fromId });
+        incomingCallData = null;
+      }
+      document.getElementById('incoming-call-bar').style.display = 'none';
+    };
+
+    socket.on('call-answer', async ({ answer }) => {
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+      addSystemMessage('🔊 Connected to voice call!');
+    });
+
+    socket.on('ice-candidate', async ({ candidate }) => {
+      if (peerConnection) {
+        try { await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)); } catch (e) {}
+      }
+    });
+
+    document.getElementById('mute-btn').onclick = function() {
+      if (!localAudioStream) return;
+      isMuted = !isMuted;
+      localAudioStream.getAudioTracks().forEach(t => t.enabled = !isMuted);
+      const btn = document.getElementById('mute-btn');
+      btn.innerText = isMuted ? '🔇 Unmute' : '🎤 Mute';
+      btn.classList.toggle('muted', isMuted);
+    };
+
+    // Face Camera Toggle (Works on iPhone, Android & Computer)
+    document.getElementById('cam-btn').onclick = async function() {
+      if (!peerConnection || !callPartnerId) return;
+      const btn = document.getElementById('cam-btn');
+      if (!localCamStream) {
+        try {
+          localCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } });
+          const camTrack = localCamStream.getVideoTracks()[0];
+          camSender = peerConnection.addTrack(camTrack, localCamStream);
+          const offer = await peerConnection.createOffer();
+          await peerConnection.setLocalDescription(offer);
+          socket.emit('call-offer', { toId: callPartnerId, offer });
+          socket.emit('media-state', { toId: callPartnerId, kind: 'cam', active: true });
+
+          document.getElementById('local-cam-video').srcObject = localCamStream;
+          document.getElementById('local-cam-box').style.display = 'flex';
+          updateStageVisibility();
+          btn.innerText = '📵 Cam Off';
+          btn.classList.add('active-cam');
+        } catch (err) {
+          alert('Camera permission blocked or unavailable.');
+        }
+      } else {
+        stopCamera();
+      }
+    };
+
+    function stopCamera() {
+      if (localCamStream) { localCamStream.getTracks().forEach(t => t.stop()); localCamStream = null; }
+      if (camSender && peerConnection) { peerConnection.removeTrack(camSender); camSender = null; }
+      if (callPartnerId) socket.emit('media-state', { toId: callPartnerId, kind: 'cam', active: false });
+      document.getElementById('local-cam-video').srcObject = null;
+      document.getElementById('local-cam-box').style.display = 'none';
+      updateStageVisibility();
+      const btn = document.getElementById('cam-btn');
+      btn.innerText = '📹 Camera';
+      btn.classList.remove('active-cam');
+    }
+
+    // 1080p 60fps Screen Share Toggle
+    document.getElementById('screen-btn').onclick = async function() {
+      if (!peerConnection || !callPartnerId) return;
+      const btn = document.getElementById('screen-btn');
+      if (!localScreenStream) {
+        try {
+          localScreenStream = await navigator.mediaDevices.getDisplayMedia({
+            video: { width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 }, frameRate: { ideal: 60, max: 60 } },
+            audio: true
+          });
+          const videoTrack = localScreenStream.getVideoTracks()[0];
+          if ('contentHint' in videoTrack) videoTrack.contentHint = 'motion';
+          screenSender = peerConnection.addTrack(videoTrack, localScreenStream);
+
+          // Boost WebRTC video bitrate up to 6 Mbps for crisp 1080p 60fps
+          const params = screenSender.getParameters();
+          if (!params.encodings) params.encodings = [{}];
+          params.encodings[0].maxBitrate = 6000000;
+          params.encodings[0].maxFramerate = 60;
+          await screenSender.setParameters(params).catch(() => {});
+
+          const offer = await peerConnection.createOffer();
+          await peerConnection.setLocalDescription(offer);
+          socket.emit('call-offer', { toId: callPartnerId, offer });
+          socket.emit('media-state', { toId: callPartnerId, kind: 'screen', active: true });
+
+          document.getElementById('screen-video').srcObject = localScreenStream;
+          document.getElementById('screen-box').style.display = 'flex';
+          updateStageVisibility();
+          btn.innerText = '🛑 Stop';
+          btn.classList.add('sharing');
+          videoTrack.onended = () => stopScreenShare();
+        } catch (err) {
+          alert('Screen share cancelled or not supported on this device.');
+        }
+      } else {
+        stopScreenShare();
+      }
+    };
+
+    function stopScreenShare() {
+      if (localScreenStream) { localScreenStream.getTracks().forEach(t => t.stop()); localScreenStream = null; }
+      if (screenSender && peerConnection) { peerConnection.removeTrack(screenSender); screenSender = null; }
+      if (callPartnerId) socket.emit('media-state', { toId: callPartnerId, kind: 'screen', active: false });
+      document.getElementById('screen-video').srcObject = null;
+      document.getElementById('screen-box').style.display = 'none';
+      updateStageVisibility();
+      const btn = document.getElementById('screen-btn');
+      btn.innerText = '🖥️ Screen';
+      btn.classList.remove('sharing');
+    }
+
+    socket.on('media-state', ({ kind, active }) => {
+      if (kind === 'cam') {
+        if (!active) document.getElementById('remote-cam-video').srcObject = null;
+        document.getElementById('remote-cam-box').style.display = active ? 'flex' : 'none';
+} else if (kind === 'screen') {
+if (!active) document.getElementById('screen-video').srcObject = null;
+document.getElementById('screen-box').style.display = active ? 'flex' : 'none';
 }
-};
-peerConnection.onicecandidate = (event) => {
-if (event.candidate) socket.emit('ice-candidate', { toId: partnerId, candidate: event.candidate });
-};
-document.getElementById('call-btn').style.display = 'none';
-document.getElementById('mute-btn').style.display = 'inline-block';
-document.getElementById('screen-btn').style.display = 'inline-block';
-document.getElementById('hangup-btn').style.display = 'inline-block';
-}
-document.getElementById('call-btn').onclick = async function() {
-if (!activeFriend) return;
-try {
-await setupPeerConnection(activeFriend.id);
-const offer = await peerConnection.createOffer();
-await peerConnection.setLocalDescription(offer);
-socket.emit('call-offer', { toId: activeFriend.id, offer });
-addSystemMessage('📞 Ringing ' + activeFriend.username + '...');
-} catch (err) {
-alert('Microphone blocked: ' + err.message);
-}
-};
-socket.on('call-offer', async ({ fromId, fromName, fromAvatar, offer }) => {
-if (peerConnection) {
-await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-const answer = await peerConnection.createAnswer();
-await peerConnection.setLocalDescription(answer);
-socket.emit('call-answer', { toId: fromId, answer });
-return;
-}
-incomingCallData = { fromId, fromName, fromAvatar, offer };
-document.getElementById('incoming-call-text').innerText = '📞 ' + fromName + ' is calling...';
-document.getElementById('incoming-call-bar').style.display = 'flex';
-startRingtone();
-});
-document.getElementById('accept-call-btn').onclick = async function() {
-stopRingtone();
-if (!incomingCallData) return;
-const { fromId, fromName, fromAvatar, offer } = incomingCallData;
-incomingCallData = null;
-document.getElementById('incoming-call-bar').style.display = 'none';
-if (!friends[fromId]) {
-friends[fromId] = { id: fromId, username: fromName, avatar: fromAvatar, messages: [] };
-renderFriends();
-}
-selectFriend(fromId);
-await setupPeerConnection(fromId);
-await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
-const answer = await peerConnection.createAnswer();
-await peerConnection.setLocalDescription(answer);
-socket.emit('call-answer', { toId: fromId, answer });
-addSystemMessage('🔊 Connected to voice call!');
-};
-document.getElementById('decline-call-btn').onclick = function() {
-stopRingtone();
-if (incomingCallData) {
-socket.emit('end-call', { toId: incomingCallData.fromId });
-incomingCallData = null;
-}
-document.getElementById('incoming-call-bar').style.display = 'none';
-};
-socket.on('call-answer', async ({ answer }) => {
-await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
-addSystemMessage('🔊 Connected to voice call!');
-});
-socket.on('ice-candidate', async ({ candidate }) => {
-if (peerConnection) {
-try { await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)); } catch (e) {}
-}
-});
-document.getElementById('mute-btn').onclick = function() {
-if (!localAudioStream) return;
-isMuted = !isMuted;
-localAudioStream.getAudioTracks().forEach(t => t.enabled = !isMuted);
-const btn = document.getElementById('mute-btn');
-btn.innerText = isMuted ? '🔇 Unmute' : '🎤 Mute';
-btn.classList.toggle('muted', isMuted);
-};
-document.getElementById('screen-btn').onclick = async function() {
-if (!peerConnection || !callPartnerId) return;
-const btn = document.getElementById('screen-btn');
-if (!localScreenStream) {
-try {
-localScreenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-const videoTrack = localScreenStream.getVideoTracks()[0];
-screenSender = peerConnection.addTrack(videoTrack, localScreenStream);
-const offer = await peerConnection.createOffer();
-await peerConnection.setLocalDescription(offer);
-socket.emit('call-offer', { toId: callPartnerId, offer });
-socket.emit('screen-state', { toId: callPartnerId, sharing: true });
-document.getElementById('screen-video').srcObject = localScreenStream;
-document.getElementById('stage-area').style.display = 'flex';
-btn.innerText = '🛑 Stop Sharing';
-btn.classList.add('sharing');
-videoTrack.onended = () => stopScreenShare();
-} catch (err) {
-alert('Screen share cancelled or not supported on this device.');
-}
-} else {
-stopScreenShare();
-}
-};
-function stopScreenShare() {
-if (localScreenStream) { localScreenStream.getTracks().forEach(t => t.stop()); localScreenStream = null; }
-if (screenSender && peerConnection) { peerConnection.removeTrack(screenSender); screenSender = null; }
-if (callPartnerId) socket.emit('screen-state', { toId: callPartnerId, sharing: false });
-document.getElementById('stage-area').style.display = 'none';
-const btn = document.getElementById('screen-btn');
-btn.innerText = '🖥️ Share Screen';
-btn.classList.remove('sharing');
-}
-socket.on('screen-state', ({ sharing }) => {
-document.getElementById('stage-area').style.display = sharing ? 'flex' : 'none';
+updateStageVisibility();
 });
 socket.on('end-call', () => {
 cleanupCall();
@@ -619,7 +720,11 @@ addSystemMessage('You ended the call.');
 function cleanupCall() {
 stopRingtone();
 document.getElementById('incoming-call-bar').style.display = 'none';
+stopCamera();
 stopScreenShare();
+document.getElementById('remote-cam-video').srcObject = null;
+document.getElementById('remote-cam-box').style.display = 'none';
+updateStageVisibility();
 if (peerConnection) { peerConnection.close(); peerConnection = null; }
 if (localAudioStream) { localAudioStream.getTracks().forEach(t => t.stop()); localAudioStream = null; }
 callPartnerId = null;
@@ -628,6 +733,7 @@ document.getElementById('call-btn').style.display = 'inline-block';
 document.getElementById('mute-btn').style.display = 'none';
 document.getElementById('mute-btn').innerText = '🎤 Mute';
 document.getElementById('mute-btn').classList.remove('muted');
+document.getElementById('cam-btn').style.display = 'none';
 document.getElementById('screen-btn').style.display = 'none';
 document.getElementById('hangup-btn').style.display = 'none';
 }
