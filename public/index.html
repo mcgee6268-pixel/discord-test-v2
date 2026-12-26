@@ -607,15 +607,19 @@ if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
       btn.classList.toggle('muted', isMuted);
     };
 
-    // Face Camera Toggle (Works on iPhone, Android & Computer)
+         // Face Camera Toggle (Compatible with iPhone, Android & Computer)
     document.getElementById('cam-btn').onclick = async function() {
       if (!peerConnection || !callPartnerId) return;
       const btn = document.getElementById('cam-btn');
       if (!localCamStream) {
         try {
-          localCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } });
-          const camTrack = localCamStream.getVideoTracks()[0];
+          localCamStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user' },
+            audio: false
+          });
+          const camTrack = localCamStream.getVideoTracks().item(0);
           camSender = peerConnection.addTrack(camTrack, localCamStream);
+
           const offer = await peerConnection.createOffer();
           await peerConnection.setLocalDescription(offer);
           socket.emit('call-offer', { toId: callPartnerId, offer });
@@ -627,7 +631,7 @@ if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
           btn.innerText = '📵 Cam Off';
           btn.classList.add('active-cam');
         } catch (err) {
-          alert('Camera permission blocked or unavailable.');
+          alert('Camera Error (' + err.name + '): ' + err.message);
         }
       } else {
         stopCamera();
@@ -646,25 +650,32 @@ if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
       btn.classList.remove('active-cam');
     }
 
-    // 1080p 60fps Screen Share Toggle
+    // 1080p 60fps Screen Share Toggle (Desktop/Laptop Browsers)
     document.getElementById('screen-btn').onclick = async function() {
       if (!peerConnection || !callPartnerId) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        alert('Screen sharing is only supported on computers/laptops (Apple blocks web screen share on iPhone).');
+        return;
+      }
       const btn = document.getElementById('screen-btn');
       if (!localScreenStream) {
         try {
           localScreenStream = await navigator.mediaDevices.getDisplayMedia({
-            video: { width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 }, frameRate: { ideal: 60, max: 60 } },
-            audio: true
+            video: {
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              frameRate: { ideal: 60 }
+            },
+            audio: false
           });
-          const videoTrack = localScreenStream.getVideoTracks()[0];
+          const videoTrack = localScreenStream.getVideoTracks().item(0);
           if ('contentHint' in videoTrack) videoTrack.contentHint = 'motion';
           screenSender = peerConnection.addTrack(videoTrack, localScreenStream);
 
-          // Boost WebRTC video bitrate up to 6 Mbps for crisp 1080p 60fps
           const params = screenSender.getParameters();
           if (!params.encodings) params.encodings = [{}];
-          params.encodings[0].maxBitrate = 6000000;
-          params.encodings[0].maxFramerate = 60;
+          params.encodings.item(0).maxBitrate = 6000000;
+          params.encodings.item(0).maxFramerate = 60;
           await screenSender.setParameters(params).catch(() => {});
 
           const offer = await peerConnection.createOffer();
@@ -679,7 +690,7 @@ if (ringtoneTimer) { clearInterval(ringtoneTimer); ringtoneTimer = null; }
           btn.classList.add('sharing');
           videoTrack.onended = () => stopScreenShare();
         } catch (err) {
-          alert('Screen share cancelled or not supported on this device.');
+          alert('Screen Share Error (' + err.name + '): ' + err.message);
         }
       } else {
         stopScreenShare();
